@@ -1,0 +1,108 @@
+import type { BillingOverview, FeePeriod, PlanLimits, PlanView, SubscriptionStatus } from "@/lib/api/types";
+import type { StatusMeta } from "./status";
+
+/** `150` bps -> `1,5%`. */
+export function feePercent(feeBps: number): string {
+  return `${(feeBps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+}
+
+/** floor(revenue * bps / 10000), exact for any safe integer (same rule as the API). */
+export function estimateFeeCents(revenueCents: number, feeBps: number): number {
+  if (!Number.isSafeInteger(revenueCents) || revenueCents < 0 || !Number.isInteger(feeBps) || feeBps < 0) return 0;
+  return Number((BigInt(revenueCents) * BigInt(feeBps)) / 10_000n);
+}
+
+export function formatLimit(limit: number | null): string {
+  return limit === null ? "Ilimitado" : String(limit);
+}
+
+export type UsageLevel = "ok" | "warning" | "full" | "unlimited";
+
+export interface Usage {
+  used: number;
+  limit: number | null;
+  /** 0..100, null when unlimited. */
+  percent: number | null;
+  level: UsageLevel;
+}
+
+/** How much of a plan limit is in use. `warning` from 80%, `full` at or above the limit. */
+export function usageOf(used: number, limit: number | null): Usage {
+  if (limit === null) return { used, limit, percent: null, level: "unlimited" };
+  if (limit <= 0) return { used, limit, percent: 100, level: "full" };
+  const percent = Math.min(100, Math.round((used / limit) * 100));
+  const level: UsageLevel = used >= limit ? "full" : used / limit >= 0.8 ? "warning" : "ok";
+  return { used, limit, percent, level };
+}
+
+export function limitOf(limits: PlanLimits, resource: keyof PlanLimits): number | null {
+  return limits[resource];
+}
+
+export const SUBSCRIPTION_STATUS: Record<SubscriptionStatus, StatusMeta> = {
+  none: { label: "Sem assinatura", tone: "neutral" },
+  incomplete: { label: "Pagamento pendente", tone: "warning" },
+  incomplete_expired: { label: "Pagamento expirado", tone: "danger" },
+  trialing: { label: "Período de teste", tone: "info" },
+  active: { label: "Ativa", tone: "success" },
+  past_due: { label: "Pagamento em atraso", tone: "warning" },
+  canceled: { label: "Cancelada", tone: "neutral" },
+  unpaid: { label: "Não paga", tone: "danger" },
+  paused: { label: "Pausada", tone: "warning" },
+};
+
+export const FEE_STATUS: Record<FeePeriod["status"], StatusMeta> = {
+  invoiced: { label: "Faturada", tone: "info" },
+  paid: { label: "Paga", tone: "success" },
+  waived: { label: "Isenta", tone: "neutral" },
+};
+
+export const FEE_KIND: Record<FeePeriod["kind"], string> = {
+  renewal: "Renovação",
+  final: "Encerramento",
+};
+
+/** Statuses where the paid plan is in force (`past_due` keeps it while Stripe retries the card). */
+const ENTITLED: readonly SubscriptionStatus[] = ["trialing", "active", "past_due"];
+
+export function hasActiveSubscription(subscription: Pick<NonNullable<BillingOverview["subscription"]>, "status"> | null): boolean {
+  return subscription !== null && ENTITLED.includes(subscription.status);
+}
+
+/** Checkout is only for tenants without an active subscription; everyone else changes plan in the portal. */
+export function canStartCheckout(overview: Pick<BillingOverview, "enabled" | "subscription">): boolean {
+  return overview.enabled && !hasActiveSubscription(overview.subscription);
+}
+
+export function canOpenPortal(overview: Pick<BillingOverview, "enabled" | "subscription">): boolean {
+  return overview.enabled && overview.subscription !== null;
+}
+
+export function purchasablePlans(plans: PlanView[]): PlanView[] {
+  return plans.filter((plan) => plan.purchasable);
+}
+
+export type CheckoutReturn = "success" | "cancelled" | null;
+
+/** `?checkout=` query value Stripe returns with. Anything else is ignored. */
+export function parseCheckoutReturn(value: string | string[] | undefined): CheckoutReturn {
+  const first = Array.isArray(value) ? value[0] : value;
+  return first === "success" || first === "cancelled" ? first : null;
+}
+
+/** Stripe URLs must be https (plain http only for local fakes of Stripe in development). */
+export function isSafeRedirectUrl(value: string, allowLocalHttp = false): boolean {
+  try {
+    const url = new URL(value);
+    if (url.username || url.password) return false;
+    if (url.protocol === "https:") return true;
+    return allowLocalHttp && url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+  } catch {
+    return false;
+  }
+}
+
+/** Revenue-fee history totals (renewal and final fees together). */
+export function totalFees(periods: Pick<FeePeriod, "feeCents">[]): number {
+  return periods.reduce((sum, period) => sum + period.feeCents, 0);
+}

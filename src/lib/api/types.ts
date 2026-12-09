@@ -1,0 +1,870 @@
+/** TypeScript mirrors of the platform API responses (dates arrive as ISO strings, money as integer centavos of BRL). */
+
+export const ROLES = ["owner", "admin", "operator", "support"] as const;
+export type Role = (typeof ROLES)[number];
+
+export interface MeResponse {
+  user: { id: string; email: string | null; emailVerified: boolean; name: string | null };
+  tenants: UserTenant[];
+}
+
+export interface UserTenant {
+  tenantId: string;
+  tenantName: string;
+  role: Role;
+}
+
+export interface Tenant {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+// ---- Orders
+
+export type OrderStatus = "pending_payment" | "paid" | "in_fulfillment" | "completed" | "cancelled";
+export type ShipmentStatus = "pending" | "posted" | "in_transit" | "delivered" | "failed" | "cancelled";
+
+export interface OrderItem {
+  id: string;
+  productId: string | null;
+  description: string;
+  quantity: number;
+  unitPriceCents: number;
+}
+
+export interface ShipmentItem {
+  orderItemId: string;
+  quantity: number;
+}
+
+export interface Shipment {
+  id: string;
+  carrier: string | null;
+  /** Code from `GET /carriers`, when the operator picked one. */
+  carrierCode: string | null;
+  trackingCode: string | null;
+  /** The carrier's tracking page for the code, when the carrier is known and has one. */
+  trackingUrl: string | null;
+  status: ShipmentStatus;
+  /** Calendar date, `YYYY-MM-DD`. */
+  estimatedDeliveryDate: string | null;
+  contactName: string | null;
+  contactPhone: string | null;
+  notes: string | null;
+  items: ShipmentItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShippingAddress {
+  recipientName: string;
+  /** CEP, 8 digits. */
+  postalCode: string;
+  street: string;
+  number: string;
+  complement: string | null;
+  neighborhood: string;
+  city: string;
+  /** UF, 2 uppercase letters. */
+  state: string;
+}
+
+export interface Order {
+  id: string;
+  tenantId: string;
+  storeId: string;
+  customerId: string;
+  status: OrderStatus;
+  totalCents: number;
+  notes: string | null;
+  /** null = pickup or not informed yet. */
+  shippingAddress: ShippingAddress | null;
+  items: OrderItem[];
+  shipments: Shipment[];
+  paidAt: string | null;
+  /** Money returned to the buyer so far (succeeded refunds); never above `totalCents`. */
+  refundedCents: number;
+  /** Placed while the store's Pagar.me key was a sandbox key (decided at creation). Never revenue, never in the platform fee. */
+  isTest: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** `GET /orders/:id`: the snapshot plus who bought it and in which store (no extra lookups needed). */
+export interface OrderDetail extends Order {
+  customer: { id: string; name: string; phone: string | null; email: string | null; kind: "retail" | "wholesale" } | null;
+  store: { id: string; name: string; slug: string } | null;
+}
+
+export interface OrderSummary {
+  id: string;
+  storeId: string;
+  storeName: string;
+  customerId: string;
+  customerName: string;
+  status: OrderStatus;
+  totalCents: number;
+  /** Refunded so far (centavos); the list carries it like the detail does. */
+  refundedCents: number;
+  /** Test order (see `Order.isTest`). */
+  isTest: boolean;
+  paidAt: string | null;
+  createdAt: string;
+}
+
+export type NewOrderItem =
+  | { productId: string; quantity: number }
+  | { description: string; unitPriceCents: number; quantity: number };
+
+export interface CreateOrderInput {
+  storeId: string;
+  customerId: string;
+  items: NewOrderItem[];
+  notes?: string;
+  shippingAddress?: ShippingAddress;
+}
+
+export interface UpdateOrderInput {
+  /** Missing = keep, null = clear. */
+  shippingAddress?: ShippingAddress | null;
+  notes?: string | null;
+}
+
+export interface ShipmentDetails {
+  carrier?: string | null;
+  /** A code from `GET /carriers`: the API fills the carrier name and checks the tracking code format. */
+  carrierCode?: string | null;
+  trackingCode?: string | null;
+  estimatedDeliveryDate?: string | null;
+  contactName?: string | null;
+  contactPhone?: string | null;
+  notes?: string | null;
+  /** Save a tracking code that does not match the carrier's usual format anyway. */
+  force?: boolean;
+}
+
+export interface AddShipmentInput extends ShipmentDetails {
+  items: ShipmentItem[];
+}
+
+export interface UpdateShipmentInput extends ShipmentDetails {
+  status?: ShipmentStatus;
+}
+
+// ---- Carriers and shipment timeline
+
+export interface Carrier {
+  code: string;
+  displayName: string;
+  /** Deep link with `{code}`; null when there is none. */
+  trackingUrlTemplate: string | null;
+  landingPageUrl: string | null;
+  /** Regular expression source of a valid (normalized) tracking code; null = no rule. */
+  codePattern: string | null;
+  codeExample: string | null;
+  capabilities: { fetchTrackingEvents: boolean; webhook: boolean };
+}
+
+export interface ShipmentEvent {
+  id: string;
+  shipmentId: string;
+  occurredAt: string;
+  status: ShipmentStatus | null;
+  description: string;
+  location: string | null;
+  /** `manual`, `carrier:<code>` (polled) or `webhook:<code>`. */
+  source: string;
+  externalId: string | null;
+  visibleToBuyer: boolean;
+  createdAt: string;
+}
+
+export interface AddShipmentEventInput {
+  description: string;
+  location?: string | null;
+  occurredAt?: string;
+  visibleToBuyer?: boolean;
+}
+
+// ---- Payments
+
+export type PaymentStatus = "pending" | "paid" | "failed" | "canceled" | "refunded" | "partially_refunded";
+
+// ---- Refunds
+
+export const REFUND_REASONS = ["customer_request", "duplicate", "fraud", "out_of_stock", "other"] as const;
+export type RefundReason = (typeof REFUND_REASONS)[number];
+export type RefundStatus = "pending" | "succeeded" | "failed";
+export type RefundSource = "gateway" | "manual" | "external";
+
+export interface Refund {
+  id: string;
+  orderId: string;
+  amountCents: number;
+  reason: RefundReason;
+  note: string | null;
+  status: RefundStatus;
+  source: RefundSource;
+  chargeRef: string | null;
+  gatewayRef: string | null;
+  failureCode: string | null;
+  failureMessage: string | null;
+  requestedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateRefundInput {
+  /** Omit to refund everything still refundable. */
+  amountCents?: number;
+  reason: RefundReason;
+  note?: string | null;
+  /** The money was (or will be) returned outside Pagar.me; only record it. */
+  manual?: boolean;
+}
+
+export interface Payment {
+  id: string;
+  orderId: string;
+  storeId: string;
+  provider: "pagarme";
+  providerLinkId: string | null;
+  providerOrderId: string | null;
+  checkoutUrl: string | null;
+  status: PaymentStatus;
+  amountCents: number;
+  expiresAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PaymentMethod = "credit_card" | "pix" | "boleto";
+
+/** `test` = a sandbox key (`sk_test_...`), `live` = any other key. Derived by the API when the key is saved; the key itself is never returned. */
+export type CredentialMode = "test" | "live";
+
+/** Mode of a store's gateway credentials; `none` = no credentials yet. */
+export type PaymentsMode = CredentialMode | "none";
+
+export interface CredentialStatus {
+  configured: boolean;
+  provider: "pagarme";
+  /** null while not configured (and from an API that predates test mode: nothing is claimed then). */
+  mode: CredentialMode | null;
+  publicKey: string | null;
+  webhookUsername: string | null;
+  updatedAt: string | null;
+}
+
+export interface SaveCredentialsResult {
+  storeId: string;
+  provider: "pagarme";
+  /** Mode detected from the saved key (null only from an API that predates test mode). */
+  mode: CredentialMode | null;
+  publicKey: string | null;
+  webhookUsername: string;
+  /** Returned only once, when the credentials are saved. */
+  webhookPassword: string;
+  webhookUrl: string | null;
+  updatedAt: string;
+}
+
+// ---- Catalog / customers
+
+export interface Product {
+  id: string;
+  tenantId: string;
+  sku: string;
+  name: string;
+  description: string | null;
+  retailPriceCents: number;
+  wholesalePriceCents: number | null;
+  active: boolean;
+  imageUrls: string[];
+  createdAt: string;
+}
+
+export interface CreateProductInput {
+  sku: string;
+  name: string;
+  description?: string;
+  retailPriceCents: number;
+  wholesalePriceCents?: number | null;
+  imageUrls?: string[];
+}
+
+export interface UpdateProductInput {
+  sku?: string;
+  name?: string;
+  description?: string | null;
+  retailPriceCents?: number;
+  wholesalePriceCents?: number | null;
+  imageUrls?: string[];
+  active?: boolean;
+}
+
+export type CustomerKind = "retail" | "wholesale";
+
+export interface Customer {
+  id: string;
+  tenantId: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  kind: CustomerKind;
+  createdAt: string;
+}
+
+export interface CreateCustomerInput {
+  name: string;
+  phone?: string;
+  email?: string;
+  kind?: CustomerKind;
+}
+
+export interface UpdateCustomerInput {
+  name?: string;
+  phone?: string | null;
+  email?: string | null;
+  kind?: CustomerKind;
+}
+
+// ---- Stores
+
+export type StoreStatus = "active" | "suspended";
+
+export interface Store {
+  id: string;
+  tenantId: string;
+  name: string;
+  slug: string;
+  status: StoreStatus;
+  description: string | null;
+  logoUrl: string | null;
+  primaryColor: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  allowedOrigins: string[];
+  /** E-mail the buyer when a shipment changes status (posted, delivered, failed). Defaults to true. */
+  notifyBuyersOnShipment: boolean;
+  /** E-mail the buyer when a refund of their order succeeds. Defaults to true. */
+  notifyBuyersOnRefund: boolean;
+  /** `test`: the gateway key is a sandbox key, so new orders are test orders. `none`: no gateway credentials yet. */
+  paymentsMode: PaymentsMode;
+  createdAt: string;
+}
+
+export interface UpdateStoreInput {
+  name?: string;
+  slug?: string;
+  status?: StoreStatus;
+  description?: string | null;
+  logoUrl?: string | null;
+  primaryColor?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  allowedOrigins?: string[];
+  notifyBuyersOnShipment?: boolean;
+  notifyBuyersOnRefund?: boolean;
+}
+
+export interface AdminStoreProduct {
+  productId: string;
+  sku: string;
+  name: string;
+  productActive: boolean;
+  visible: boolean;
+  priceCents: number | null;
+  effectivePriceCents: number;
+  position: number;
+}
+
+export interface PublishProductInput {
+  visible?: boolean;
+  priceCents?: number | null;
+  position?: number;
+}
+
+export type DomainStatus = "pending" | "active" | "failed";
+
+/** A record the tenant creates at their DNS provider. `host` is the full record name. */
+export interface DnsInstruction {
+  type: "CNAME" | "A" | "TXT";
+  host: string;
+  value: string;
+  purpose: string;
+}
+
+export interface StoreDomain {
+  id: string;
+  tenantId: string;
+  storeId: string;
+  hostname: string;
+  status: DomainStatus;
+  /** Why the domain is not active yet (sanitized English text from the API); null once active. */
+  statusReason: string | null;
+  provider: "vercel" | "development";
+  providerId: string | null;
+  /** Empty for `failed` domains, and right after the migration that moved domains to Vercel (until "Verificar"). */
+  dnsInstructions: DnsInstruction[];
+  verifiedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ---- Store design (theme)
+
+export const FONT_PAIRS = ["modern-sans", "classic-serif", "humanist", "rounded", "elegant", "tech"] as const;
+export const RADII = ["none", "sm", "md", "lg", "full"] as const;
+export const DENSITIES = ["compact", "comfortable", "spacious"] as const;
+export const HEADER_STYLES = ["left", "centered", "minimal"] as const;
+export const HERO_STYLES = ["none", "banner", "split", "centered"] as const;
+export const GRID_STYLES = ["grid-2", "grid-3", "grid-4", "list"] as const;
+export const CARD_STYLES = ["flat", "bordered", "shadow", "overlay"] as const;
+export const FOOTER_STYLES = ["simple", "columns"] as const;
+export const SECTION_KEYS = ["featured", "about", "benefits", "contact"] as const;
+
+export type SectionKey = (typeof SECTION_KEYS)[number];
+
+/** The storefront design (`StoreTheme` of the API): structured tokens, never HTML/CSS. */
+export interface StoreTheme {
+  version: 1;
+  palette: { primary: string; accent: string | null; background: string; surface: string; text: string; muted: string | null };
+  fontPair: (typeof FONT_PAIRS)[number];
+  radius: (typeof RADII)[number];
+  density: (typeof DENSITIES)[number];
+  layout: {
+    header: (typeof HEADER_STYLES)[number];
+    hero: (typeof HERO_STYLES)[number];
+    grid: (typeof GRID_STYLES)[number];
+    card: (typeof CARD_STYLES)[number];
+    footer: (typeof FOOTER_STYLES)[number];
+  };
+  hero: { headline: string; subheadline: string | null; ctaLabel: string };
+  sections: SectionKey[];
+  about: string | null;
+  benefits: { title: string; text: string }[];
+}
+
+export interface ThemeResponse {
+  theme: StoreTheme | null;
+  /** Whether the platform has an AI model configured. */
+  aiEnabled: boolean;
+}
+
+export interface ThemePreview {
+  /** Signed, valid for 30 minutes: open the storefront with `?preview=<token>`. */
+  token: string;
+  expiresAt: string;
+  theme: StoreTheme;
+  slug: string;
+}
+
+export interface DesignSuggestion {
+  name: string;
+  rationale: string;
+  theme: StoreTheme;
+  previewToken: string;
+}
+
+export interface SuggestRequest {
+  prompt?: string;
+  /** `data:image/(png|jpeg|webp);base64,...`, at most 3, 1.5 MB each. */
+  images?: string[];
+  referenceUrl?: string;
+  count?: number;
+}
+
+export interface SuggestResponse {
+  suggestions: DesignSuggestion[];
+  expiresAt: string;
+  /** What could not be read from the reference, etc. */
+  notes: string[];
+}
+
+// ---- Dashboard
+
+export interface DashboardSummary {
+  orders: {
+    /** Live orders only. */
+    byStatus: Record<OrderStatus, number>;
+    /** Live orders only. */
+    awaitingShipment: number;
+    /** Test orders of every status, counted apart: never part of the figures above or of the revenue. */
+    testOrders: number;
+  };
+  revenue: { todayCents: number; monthCents: number; previousMonthCents: number };
+  pendingOrderRequests: number;
+  conversationsWithStaff: number;
+}
+
+// ---- Team
+
+export interface Member {
+  /** Membership id (what the `/team/members/:id` routes take). */
+  id: string;
+  tenantId: string;
+  userId: string;
+  role: Role;
+  createdAt: string;
+  email: string | null;
+  name: string | null;
+}
+
+export type InviteRole = Exclude<Role, "owner">;
+
+export interface Invitation {
+  id: string;
+  email: string;
+  role: InviteRole;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface CreatedInvitation extends Invitation {
+  /** Returned once; only its hash is stored. */
+  token: string;
+}
+
+// ---- Billing
+
+export type SubscriptionStatus =
+  | "none"
+  | "incomplete"
+  | "incomplete_expired"
+  | "trialing"
+  | "active"
+  | "past_due"
+  | "canceled"
+  | "unpaid"
+  | "paused";
+
+export interface PlanLimits {
+  /** null = unlimited */
+  stores: number | null;
+  members: number | null;
+}
+
+export interface PlanView {
+  key: string;
+  name: string;
+  monthlyPriceCents: number;
+  /** Basis points: 100 = 1%. */
+  feeBps: number;
+  limits: PlanLimits;
+  purchasable: boolean;
+}
+
+export interface BillingOverview {
+  enabled: boolean;
+  plans: PlanView[];
+  currentPlan: PlanView;
+  subscription: {
+    status: SubscriptionStatus;
+    planKey: string | null;
+    startedAt: string | null;
+    currentPeriodEnd: string | null;
+    cancelAtPeriodEnd: boolean;
+  } | null;
+  /** `members` includes pending invitations (they hold a seat). */
+  usage: { stores: number; members: number };
+  upcomingFee: {
+    periodStart: string;
+    revenueCents: number;
+    feeBps: number;
+    estimatedFeeCents: number;
+    renewsAt: string | null;
+  } | null;
+}
+
+export interface FeePeriod {
+  id: string;
+  stripeInvoiceId: string;
+  kind: "renewal" | "final";
+  periodStart: string;
+  periodEnd: string;
+  revenueCents: number;
+  feeBps: number;
+  feeCents: number;
+  currency: string | null;
+  status: "invoiced" | "paid" | "waived";
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ---- WhatsApp agents
+
+export const AGENT_TOOLS = ["search_catalog", "quote_cart", "create_order", "get_order_status", "request_custom_order", "handoff_to_human"] as const;
+export type AgentTool = (typeof AGENT_TOOLS)[number];
+
+export interface Agent {
+  id: string;
+  name: string;
+  systemPrompt: string;
+  model: string | null;
+  temperature: number;
+  enabledTools: AgentTool[];
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgentInput {
+  name?: string;
+  systemPrompt?: string;
+  model?: string | null;
+  temperature?: number;
+  enabledTools?: AgentTool[];
+  active?: boolean;
+}
+
+export type ChannelStatus = "created" | "connecting" | "connected" | "disconnected";
+export type ChannelIntegration = "baileys" | "cloud";
+
+export interface Channel {
+  id: string;
+  storeId: string;
+  name: string;
+  provider: "evolution";
+  integration: ChannelIntegration;
+  instanceName: string;
+  status: ChannelStatus;
+  phoneNumber: string | null;
+  agentId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateChannelInput {
+  storeId: string;
+  name: string;
+  integration: ChannelIntegration;
+  agentId?: string | null;
+  cloud?: { accessToken: string; phoneNumberId: string; businessId?: string };
+}
+
+/** What creating or (re)connecting a channel returns to pair a phone. */
+export interface ChannelPairing {
+  qrBase64: string | null;
+  pairingCode: string | null;
+}
+
+export type ConversationStatus = "ai" | "human" | "closed";
+export type MessageSender = "contact" | "agent" | "staff";
+
+export interface Conversation {
+  id: string;
+  channelId: string;
+  contactPhone: string;
+  contactName: string | null;
+  status: ConversationStatus;
+  lastMessageAt: string;
+  createdAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  direction: "in" | "out";
+  sender: MessageSender;
+  body: string;
+  createdAt: string;
+}
+
+export type OrderRequestStatus = "pending" | "approved" | "rejected";
+
+export interface OrderRequestItem {
+  description: string;
+  quantity: number;
+  notes?: string;
+}
+
+export interface OrderRequest {
+  id: string;
+  storeId: string;
+  conversationId: string | null;
+  contactPhone: string;
+  contactName: string | null;
+  items: OrderRequestItem[];
+  notes: string | null;
+  status: OrderRequestStatus;
+  orderId: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+// ---- Audit log
+
+/** `mcp`: an AI client acting for a signed-in user (`actorLabel` reads `<masked e-mail> via <client>`). */
+export type AuditActorType = "user" | "platform_admin" | "system" | "webhook" | "mcp";
+
+export interface AuditLog {
+  id: string;
+  storeId: string | null;
+  occurredAt: string;
+  actorType: AuditActorType;
+  /** User id, Clerk id of the admin, or the provider/source name. */
+  actorId: string | null;
+  /** Name (or masked e-mail) of the actor when it happened. */
+  actorLabel: string | null;
+  /** Dotted name such as `order.refund.requested`. */
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  summary: string;
+  /**
+   * Field-level changes: `{ field: { before?, after?, truncated? } }` (updates both sides, creates `after`, deletes
+   * `before`) plus `redactedFields` (names only). See `changeSummary`.
+   */
+  changes: Record<string, unknown> | null;
+  requestId: string | null;
+  ip: string | null;
+  userAgent: string | null;
+}
+
+export interface AdminAuditLog extends AuditLog {
+  tenantId: string | null;
+}
+
+export interface AuditLogFilters {
+  actor?: string;
+  actorType?: string;
+  action?: string;
+  entityType?: string;
+  entityId?: string;
+  storeId?: string;
+  from?: string;
+  to?: string;
+}
+
+// ---- Platform admin (back-office)
+
+export type TenantStatus = "active" | "suspended";
+
+export interface AdminOverview {
+  generatedAt: string;
+  tenants: { total: number; byStatus: { active: number; suspended: number }; byPlan: Array<{ planKey: string; planName: string; count: number }> };
+  /** Sum of the monthly price of every `active` subscription (an estimate). */
+  mrrCents: number;
+  /** Paid orders of the last 30 days across tenants, net of refunds. */
+  gmv30dCents: number;
+  feesInvoiced30dCents: number;
+  /** `last24h`/`last7d` are live orders only; `testLast7d` counts the test orders of the last 7 days apart. */
+  orders: { last24h: number; last7d: number; testLast7d: number };
+  aiJobs: { dead: number; failed: number };
+  domains: { pending: number; failed: number };
+  /** Fee periods still `invoiced` more than 14 days after they ended. */
+  feePeriodsOverdue: number;
+}
+
+export interface AdminTenantRow {
+  id: string;
+  name: string;
+  status: TenantStatus;
+  planKey: string;
+  planName: string;
+  subscriptionStatus: string;
+  stores: number;
+  members: number;
+  createdAt: string;
+  lastActivityAt: string | null;
+}
+
+export interface AdminTenantDetail {
+  tenant: { id: string; name: string; status: TenantStatus; createdAt: string; suspendedReason: string | null; suspendedAt: string | null; suspendedBy: string | null };
+  members: Array<{ userId: string; role: Role; email: string | null; name: string | null; joinedAt: string }>;
+  stores: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    status: StoreStatus;
+    createdAt: string;
+    paymentsMode: PaymentsMode;
+    /** Test orders of this store (never part of the GMV). */
+    testOrders: number;
+    domains: Array<{ hostname: string; status: DomainStatus }>;
+  }>;
+  subscription: { status: string; planKey: string | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean } | null;
+  plan: { key: string; name: string };
+  usage: { stores: { used: number; limit: number | null }; members: { used: number; limit: number | null } };
+  /** Live orders only. */
+  gmvByMonth: Array<{ month: string; gmvCents: number; orders: number }>;
+  /** Test orders of all the tenant's stores. */
+  testOrders: number;
+  lastActivityAt: string | null;
+  /** AI jobs of the tenant by status. */
+  aiJobs: Record<string, number>;
+  recentAudit: AdminAuditLog[];
+}
+
+export interface AdminAiJob {
+  id: string;
+  tenantId: string;
+  conversationId: string;
+  status: string;
+  attempts: number;
+  maxAttempts: number;
+  lastError: string | null;
+  updatedAt: string;
+}
+
+export interface AdminDomain {
+  id: string;
+  tenantId: string;
+  storeId: string;
+  hostname: string;
+  status: DomainStatus;
+  lastError: string | null;
+  updatedAt: string;
+}
+
+export interface AdminFeePeriod {
+  id: string;
+  tenantId: string;
+  kind: "renewal" | "final";
+  periodStart: string;
+  periodEnd: string;
+  revenueCents: number;
+  feeCents: number;
+  status: "invoiced" | "paid" | "waived";
+  createdAt: string;
+}
+
+/** A refund in the cross-tenant queue (`GET /v1/admin/refunds`). */
+export interface AdminRefund {
+  id: string;
+  tenantId: string;
+  orderId: string;
+  amountCents: number;
+  reason: RefundReason;
+  status: RefundStatus;
+  source: RefundSource;
+  chargeRef: string | null;
+  gatewayRef: string | null;
+  failureCode: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** `pending` and requested more than 15 minutes ago: the resolve endpoint accepts it. */
+  resolvable: boolean;
+}
+
+export type RefundResolution = "succeeded" | "failed";
+
+export interface ResolveRefundInput {
+  outcome: RefundResolution;
+  /** 3-300 characters; for `failed` it becomes the refund's failure message. */
+  note: string;
+}
+
+/** The refund after `POST /v1/admin/refunds/:id/resolve`. */
+export type AdminResolvedRefund = Refund & { tenantId: string };
+
+// ---- AI access (authenticated MCP server)
+
+/** `GET/PATCH /v1/tenants/:id/ai-access` (owner only). `mcp.url` is null while the platform has the MCP server off. */
+export interface AiAccess {
+  enabled: boolean;
+  updatedAt: string | null;
+  mcp: { available: boolean; url: string | null };
+}

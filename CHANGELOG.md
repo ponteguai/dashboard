@@ -1,0 +1,142 @@
+# Changelog
+
+Todas as mudanças relevantes deste projeto são registradas aqui.
+O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota
+[versionamento semântico](https://semver.org/lang/pt-BR/) quando passar a publicar versões.
+
+## [0.1.0] - 2026-12-09
+
+### Added
+
+- **Automação de releases**: `release-pr.yml` abre/atualiza o PR `dev` → `main` a partir da entrada do topo deste arquivo, `release.yml` cria a tag `vX.Y.Z` e a release no GitHub quando o `package.json` muda na `main`, e `scripts/check-release.mjs` (também o job "Version & CHANGELOG" do CI em PRs para `main`) falha se `package.json`, a entrada do topo e as tags divergirem. `.github/copilot-instructions.md` documenta as convenções.
+- **Testes end-to-end do painel em `e2e/`** (Playwright): rodam contra a API real do repositório `ponteguai-api` (`pnpm e2e:backend:up`, `pnpm e2e`); precisam de uma instância de desenvolvimento do Clerk e, sem ela, são ignorados. Substituem o repositório `ponteguai-e2e`.
+- **Modo de teste da loja** (contrato da API: `mode` nas credenciais, `paymentsMode` nas lojas, `isTest` nos pedidos, `?test=all|exclude|only`,
+  `orders.testOrders` no resumo, `paymentsMode`/`testOrders` e `orders.testLast7d` no admin). Uma loja cuja chave do Pagar.me começa com
+  `sk_test_` está em modo de teste: os pedidos dela são de teste, não entram no faturamento nem na taxa da plataforma.
+  - **Aba Pagamentos**: selo "Chave de teste (sandbox)" (âmbar) ou "Chave de produção" (verde) ao lado de "Configurado", explicação do que muda em
+    modo de teste, a regra do prefixo `sk_test_` e, ao salvar uma chave, o modo detectado com aviso claro nas trocas teste → produção ("a partir de
+    agora os pedidos serão reais"; os de teste antigos continuam teste) e produção → teste ("pedidos novos serão de teste e não entram no faturamento").
+  - **Loja**: selo "Modo de teste" no cabeçalho e na lista de lojas, faixa persistente na página da loja e o aviso forte "Esta loja ainda usa chave de
+    teste: compras reais não serão cobradas" quando a loja está ativa e pode ser aberta por compradores (domínio próprio ativo ou endereço da
+    plataforma configurado).
+  - **Início**: receita e contagens por status só de pedidos reais, com a linha "N pedidos de teste não incluídos" ligada a `/orders?test=only`.
+  - **Pedidos**: selo "Teste" nas linhas (lista, início e página do cliente), filtro "Pedidos: todos / só reais / só de teste" na URL (`?test=`, padrão
+    todos; mantém busca, filtros, paginação e `X-Total-Count`); no pedido, faixa "Pedido de teste: pagamento sandbox, não entra no faturamento" e o
+    diálogo de reembolso com o texto de sandbox.
+  - **Admin**: selo do modo e pedidos de teste por loja e no total do detalhe da empresa; linha de pedidos de teste (7 dias) na visão geral.
+  - **Atividade**: o campo `mode` de "Credenciais do Pagar.me salvas" aparece como "Modo da chave" (Teste (sandbox) → Produção).
+- `src/lib/api/normalize.ts`: leitura tolerante dos campos novos (ausentes numa API antiga = sem modo de teste; presentes e inválidos =
+  erro `invalid_response`, nunca "ao vivo" por engano).
+- Teste de contrato: passos "store test mode" (chave de teste/produção, aviso de troca, checkout público pelo Pagar.me falso → `isTest`, filtros
+  `?test=`, 400 para outro valor, resumo sem o pedido de teste, reembolso de pedido de teste, pedidos manuais sempre reais, histórico preservado) e
+  `POST /paymentlinks` no Pagar.me falso.
+
+- **Implantação na Vercel**: `vercel.json` (`framework: nextjs`, função em `gru1`, São Paulo), seção "Deploying on Vercel" no
+  README (diretório raiz, variáveis de build x execução, domínio `app.ponteguai.com.br`, requisitos do Clerk em produção e
+  `CLERK_AUTHORIZED_PARTIES` da API, limite de 4,5 MB, plano Pro) e `.vercel` no `.gitignore`. O Docker continua como alternativa.
+- Teste de contrato dos domínios com o formato novo (listar/criar/verificar no adaptador `development` da API).
+- **Acesso por IA** (`/settings/ai-access`, só proprietário; `GET/PATCH /v1/tenants/:id/ai-access`, permissão
+  `ai_access:manage`, que o administrador não tem): interruptor "Permitir que assistentes de IA acessem esta empresa"
+  com explicação (o que a IA pode e nunca pode fazer, permissões de quem entra, registro em "Atividade", dados pessoais
+  de compradores), confirmação ao ligar e ao desligar, estado sempre vindo do servidor e erros mapeados por ação
+  (403, 409, conta suspensa). Sem `mcp.available`, a tela só avisa "não disponível neste ambiente".
+- **Conectar IA** (`/settings/connect-ai`, no menu só com o acesso ligado): endereço MCP (`mcp.url`) com botão copiar,
+  passo a passo para Claude, Cursor, VS Code e `mcp-remote` (não testado), o que se vê no login, como desconectar,
+  exemplos de pedidos e dicas de segurança.
+- **Atividade**: tipo de ator `mcp` com selo "IA" e o rótulo `<e-mail mascarado> via <cliente>`, opção "IA" nos filtros
+  (também em `/admin/audit`) e rótulos para `tenant.ai_access_changed` e o campo `aiAccessEnabled`.
+- Teste de contrato: `ai-access` (padrão desligado, ida e volta persistida, 400/404, auditoria antes/depois, só o
+  proprietário: não-membro e administrador/operador/suporte recebem 403) e entrada de auditoria `mcp`.
+- **Reembolsos pendentes** no admin (`/admin/refunds`, `GET /v1/admin/refunds` com `X-Total-Count` e `resolvable`;
+  `POST /v1/admin/refunds/:id/resolve`): fila paginada, diálogo de resolução (resultado + observação obrigatória, aviso
+  "verifique no painel da Pagar.me", confirmação, replay/409/422 mapeados) e link no detalhe da empresa.
+- Tela de conta suspensa mostra o **motivo** e a **data** (`error.details` do 403 `tenant_suspended`, `ApiError.details`).
+- Teste de contrato: fila e resolução de reembolsos pendentes (envelhecimento opcional por SQL), formato novo de
+  auditoria, `refundedCents` na lista de pedidos, 422 de evento futuro e motivo/data da suspensão.
+- **Reembolsos** no detalhe do pedido (`POST/GET /v1/orders/:id/refunds`): botão "Reembolsar" (só `orders:refund`:
+  proprietário/administrador), diálogo com valor total/parcial, motivo, observação, confirmação irreversível e resultado;
+  `Idempotency-Key` estável por tentativa; caminho "registrar reembolso manual" após `refund_not_supported`; histórico,
+  pago / reembolsado / líquido, selos `Reembolsado em parte` / `Reembolsado`; selo na lista de pedidos quando a API
+  informa `refundedCents`.
+- Configuração da loja "Avisar o comprador por e-mail quando houver reembolso" (`notifyBuyersOnRefund`).
+- **Transportadoras** (`GET /v1/carriers`): seletor, normalização e conferência do código de rastreio com "Usar mesmo
+  assim" (`force`), link "Rastrear" (`trackingUrl`) e **linha do tempo do envio** com formulário de evento manual.
+- **Atividade** (`/activity`, `audit:read`): log de auditoria com filtros, total/paginação, ações em pt-BR, alterações
+  expansíveis, link para a entidade e **exportação CSV** em *streaming* pelo servidor do painel (`X-Export-Truncated`).
+- **Conta suspensa** (`tenant_suspended`): tela de bloqueio (e aviso em `/settings/billing`) sem laços de erro; o
+  `src/proxy.ts` passa o caminho como `x-pathname`.
+- **Administração da plataforma** (`/admin`, `PLATFORM_ADMIN_USER_IDS` na API): visão geral, empresas, detalhe com
+  suspender/reativar, auditoria, tarefas de IA (reenfileirar), domínios e faturas de taxa; acesso verificado no servidor
+  (404 para quem não é admin) e sem `x-tenant-id`.
+- Teste de contrato: reembolsos (manual e pelo gateway com um **Pagar.me falso** em `src/test/integration/fake-pagarme.ts`
+  + `redirect-fetch.mjs`), transportadoras/linha do tempo, auditoria + CSV, administração e suspensão.
+
+- Listas de produtos, clientes, pedidos, conversas e pedidos sob consulta mostram o **total real** (`X-Total-Count`):
+  "Mostrando X–Y de N", "Página P de T", Anterior/Próxima com estados desabilitados, tamanho da página (10/25/50/100) e
+  retorno à última página quando a atual deixou de existir. Sem o cabeçalho, a tela volta ao cálculo pela linha extra.
+  `apiFetchPage` devolve `{ items, total }`.
+- **Envio de imagens**: componente `ImageUploader` (arrastar e soltar, seletor, validação no cliente, progresso, cancelar,
+  reordenar/remover) nos produtos e no logo da loja; ticket pela Server Action `requestUploadTicketAction` e PUT direto do
+  navegador ao armazenamento. A URL manual continua como opção avançada. Nova variável opcional de build
+  `NEXT_PUBLIC_STORAGE_ORIGIN` (CSP `connect-src`/`img-src`, `.env.example`, Dockerfile).
+- Mensagens em pt-BR para 429 (com `Retry-After`) e 503, e para os erros de imagem da API.
+- Configuração da loja **"Avisar o comprador por e-mail quando o envio mudar de status"** (`notifyBuyersOnShipment`).
+- Teste de contrato: totais, ticket e PUT contra a API real (`STORAGE_PROVIDER=local`), 429 opcional e o novo campo da loja.
+- Cobertura de testes (`pnpm test:coverage`: texto, `lcov` e HTML em `coverage/`, ignorado pelo git) com limites mínimos
+  no `vitest.config.mts`.
+- CI no GitHub Actions (`quality`: typecheck, lint, testes com cobertura e build; `docker`: build da imagem e teste de
+  fumaça), CodeQL, Dependabot (npm, GitHub Actions e Docker) e modelo de pull request.
+- `Dockerfile` multi-stage (saída `standalone` do Next.js, usuário não-root, `HEALTHCHECK`) e `.dockerignore`.
+- Rota `GET /api/health` (sem autenticação, fora do middleware do Clerk) para probes de liveness.
+- Cabeçalhos de segurança centralizados em `src/lib/security/headers.ts`: CSP com a origem da vitrine
+  (`NEXT_PUBLIC_STOREFRONT_URL` / `NEXT_PUBLIC_STOREFRONT_SUBDOMAIN_DOMAIN`), HSTS, `Permissions-Policy` ampliada e
+  `Cross-Origin-Opener-Policy`.
+- `SECURITY.md` e este `CHANGELOG.md`.
+- Campos `license`, `engines` e `packageManager` no `package.json`.
+
+### Changed
+
+- O campo "Modelo" do agente de WhatsApp agora sugere `openai/gpt-4o-mini`: com o Vercel AI Gateway (padrão da plataforma) os modelos têm o formato `provedor/modelo`.
+- O teste de contrato usa chaves `sk_live_...` (formato de produção) nos passos de reembolso pelo gateway: uma chave `sk_test_` colocaria a loja em modo de teste.
+- Receita, "Aguardando envio" e "Pedidos por status" do início passam a ser **só de pedidos reais** (a API não conta mais os de teste neles).
+- A lista de pedidos usa o `refundedCents` que a API agora devolve (selo e líquido); o campo passou a ser obrigatório no tipo
+  `OrderSummary`, mantendo tolerância a uma API antiga.
+- **Atividade**: o diff segue o novo formato de `changes` (`{ campo: { before?, after?, truncated? } }` + `redactedFields`):
+  tabela Campo / Antes / Depois, criações só "Depois", exclusões só "Antes", marcador "valor truncado" e
+  "Campos alterados (valores não registrados)". O formato antigo (`previousX`, `fields`) deixou de ser interpretado.
+- Evento manual de envio no futuro: o 422 `business_rule_violation` aparece no campo da data.
+- `src/proxy.ts` devolve a resposta do Next com o cabeçalho de requisição `x-pathname` (usado pelo layout para a conta suspensa).
+- Permissões `orders:refund` e `audit:read` (proprietário e administrador); operador e suporte não mudam.
+- Formulário de envio: a transportadora vem do catálogo da API; o campo de texto livre vira "Outra".
+- `lib/api` `list()` de produtos, clientes, pedidos, conversas e pedidos sob consulta passa a retornar `Page<T>`
+  (`{ items, total }`) em vez de um array; `Pagination` recebe o `PageInfo` calculado por `buildPageInfo`.
+- Imagens: o painel aceita, só em desenvolvimento, URLs `http://localhost` (onde o armazenamento local da API serve os
+  arquivos); em produção continua exigindo https.
+- Os links de acompanhamento e a prévia do estúdio passam a ler `process.env.NEXT_PUBLIC_*` literalmente, para o Next
+  embutir os valores no build (antes, em um contêiner sem essas variáveis em tempo de execução, eles eram ignorados).
+- A prévia da aba Aparência passa a usar o endereço da plataforma (subdomínio ou caminho) quando configurado, e só usa o
+  domínio próprio da loja como alternativa; é a origem liberada no `frame-src` da CSP.
+- `frame-src` deixa de aceitar qualquer origem `https:` quando a vitrine está configurada.
+- `API_URL` e `NEXT_PUBLIC_APP_URL` vazios agora caem nos valores padrão (antes quebravam o build/execução).
+- **Domínios próprios na Vercel** (a API passou a usar a API de domínios da Vercel; Cloudflare for SaaS saiu): `StoreDomain`
+  agora é `{ tenantId, statusReason, provider: vercel|development, dnsInstructions: [{ type: CNAME|A|TXT, host, value,
+  purpose }] }` (sem `dnsRecords`/`lastError`). A aba Domínios mostra o passo a passo em pt-BR (registros agrupados numa
+  tabela acessível com copiar por valor; TXT de posse primeiro; explicação de domínio raiz x subdomínio; propagação; dica
+  quando fica pendente por mais de 1 hora), o botão **Verificar** com selos pendente/ativo/falhou e o `statusReason`
+  traduzido (lib `lib/domain/custom-domains.ts`). Erros mapeados: domínios próprios desligados (422), hostname recusado
+  (no campo), 429 do provedor com `Retry-After`, 409 e 502. Os domínios existentes voltam a `pending` (migração `0023` da
+  API): os tenants precisam atualizar o DNS e clicar em Verificar.
+- **Imagens do estúdio de IA**: reduzidas no navegador a no máximo 1600 px e recodificadas em JPEG com qualidade decrescente
+  até caberem em **3,5 MB** no total (antes: 1280 px, alvo de 400 KB, até 1,5 MB cada, com corpo de até 8 MB). Mostra
+  "original → final" e o total, aceita arquivos de até 20 MB (também colados), recusa HEIC/HEIF com instrução, e
+  `serverActions.bodySizeLimit` caiu de `8mb` para `4mb` (a Vercel recusa corpos acima de 4,5 MB).
+- `next.config.ts`: `output: 'standalone'` só fora da Vercel (`VERCEL=1` mantém o padrão); o build do Docker não muda.
+- `stores/[id]/page.tsx` declara `maxDuration = 120` (a geração de design espera até 2 min).
+
+### Removed
+
+- **Lojas em subdomínio da plataforma** (`<slug>.<domínio>`) e a variável `NEXT_PUBLIC_STOREFRONT_SUBDOMAIN_DOMAIN`
+  (código, `.env.example`, Dockerfile, README, testes e a entrada `https://*.<domínio>` do `frame-src` da CSP). O endereço
+  público de uma loja é só `NEXT_PUBLIC_STOREFRONT_URL/<slug>` (modo caminho) ou o domínio próprio ativo dela; o link de
+  acompanhamento, a prévia da aba Aparência e as telas de lojas/domínios usam esses endereços.
+

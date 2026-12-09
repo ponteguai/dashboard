@@ -1,0 +1,22 @@
+/** Server-only typed resource modules. Import from here: `import { orders, stores } from "@/lib/api"`. */
+export { account, dashboard } from "./account";
+export { aiAccess } from "./ai-access";
+export { admin } from "./admin";
+export { audit } from "./audit";
+export { carriers } from "./carriers";
+export { agents, channels, conversations, orderRequests } from "./assistant";
+export { billing } from "./billing";
+export { customers } from "./customers";
+export { orders } from "./orders";
+export { products } from "./products";
+export { stores } from "./stores";
+export { team } from "./team";
+export { theme } from "./theme";
+export { uploads } from "./uploads";
+export type { Page } from "./page";
+export { getDashboardSummary } from "./summary";
+export { apiFetch } from "./client";
+export type { ApiFetchOptions } from "./client";
+export { ApiError, friendlyError, isApiError } from "./errors";
+export { orNotFound } from "./load";
+export * from "./types";

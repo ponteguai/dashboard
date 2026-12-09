@@ -1,0 +1,230 @@
+import type { Metadata } from "next";
+import { CalendarClock, Check, Percent } from "lucide-react";
+import { CheckoutReturnBanner, PortalButton, SubscribeButton } from "@/components/billing/billing-actions";
+import { UsageMeter } from "@/components/billing/usage-meter";
+import { NoPermission } from "@/components/layout/no-permission";
+import { Alert } from "@/components/ui/alert";
+import { Badge, StatusBadge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { billing } from "@/lib/api/billing";
+import type { FeePeriod, PlanView } from "@/lib/api/types";
+import { getSession } from "@/lib/auth/session";
+import { canOpenPortal, canStartCheckout, FEE_KIND, feePercent, formatLimit, hasActiveSubscription, parseCheckoutReturn } from "@/lib/domain/billing";
+import type { SearchParams } from "@/lib/domain/pagination";
+import { isTenantSuspended } from "@/lib/domain/suspension";
+import { formatDate } from "@/lib/format/date";
+import { formatBRL } from "@/lib/format/money";
+
+export const metadata: Metadata = { title: "Assinatura" };
+
+const feeColumns: Column<FeePeriod>[] = [
+  {
+    key: "period",
+    header: "Período",
+    cell: (fee) => (
+      <span className="whitespace-nowrap">
+        {formatDate(fee.periodStart)} a {formatDate(fee.periodEnd)}
+      </span>
+    ),
+  },
+  { key: "kind", header: "Tipo", hideOnMobile: true, cell: (fee) => FEE_KIND[fee.kind] },
+  { key: "revenue", header: "Faturamento", align: "right", cell: (fee) => formatBRL(fee.revenueCents) },
+  { key: "rate", header: "Taxa", align: "right", hideOnMobile: true, cell: (fee) => feePercent(fee.feeBps) },
+  { key: "fee", header: "Valor da taxa", align: "right", cell: (fee) => <span className="font-medium">{formatBRL(fee.feeCents)}</span> },
+  { key: "status", header: "Status", cell: (fee) => <StatusBadge kind="fee" status={fee.status} /> },
+];
+
+function PlanCard({ plan, current, overview }: { plan: PlanView; current: boolean; overview: Parameters<typeof canStartCheckout>[0] }) {
+  const checkout = canStartCheckout(overview);
+  return (
+    <Card className={current ? "border-primary ring-1 ring-primary" : undefined}>
+      <CardHeader className="sm:flex-col sm:items-start">
+        <div className="flex w-full items-center justify-between gap-2">
+          <CardTitle>{plan.name}</CardTitle>
+          {current ? <Badge tone="success">Plano atual</Badge> : null}
+        </div>
+        <p className="text-2xl font-semibold tabular-nums">
+          {plan.monthlyPriceCents === 0 ? "Grátis" : formatBRL(plan.monthlyPriceCents)}
+          {plan.monthlyPriceCents === 0 ? null : <span className="text-sm font-normal text-muted-foreground"> /mês</span>}
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <ul className="space-y-2 text-sm">
+          <li className="flex items-center gap-2">
+            <Check aria-hidden="true" className="size-4 text-success" />
+            Lojas: <strong>{formatLimit(plan.limits.stores)}</strong>
+          </li>
+          <li className="flex items-center gap-2">
+            <Check aria-hidden="true" className="size-4 text-success" />
+            Membros da equipe: <strong>{formatLimit(plan.limits.members)}</strong>
+          </li>
+          <li className="flex items-center gap-2">
+            <Percent aria-hidden="true" className="size-4 text-muted-foreground" />
+            Taxa sobre faturamento: <strong>{feePercent(plan.feeBps)}</strong>
+          </li>
+        </ul>
+        {current ? null : plan.purchasable && checkout ? (
+          <SubscribeButton planKey={plan.key} planName={plan.name} />
+        ) : plan.purchasable && overview.enabled ? (
+          <p className="text-xs text-muted-foreground">Para trocar de plano, use “Gerenciar assinatura” (portal de pagamento).</p>
+        ) : !plan.purchasable ? (
+          <p className="text-xs text-muted-foreground">Plano usado por quem não tem assinatura ativa.</p>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+export default async function BillingPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const session = await getSession();
+  if (!session.can("billing:manage")) {
+    return (
+      <>
+        <PageHeader title="Assinatura" />
+        <NoPermission message="Somente proprietários e administradores veem e alteram a assinatura da empresa." />
+      </>
+    );
+  }
+
+  const checkoutReturn = parseCheckoutReturn((await searchParams).checkout);
+  const tenantId = session.tenant.tenantId;
+  const overview = await billing.overview(tenantId);
+  // A suspended tenant may still open this page (GET /billing) but the fee history is closed to it: show the rest
+  const fees = overview.enabled ? await billing.fees(tenantId, 50).catch((error: unknown) => (isTenantSuspended(error) ? [] : Promise.reject(error))) : [];
+
+  const { subscription, currentPlan, upcomingFee } = overview;
+  const active = hasActiveSubscription(subscription);
+
+  return (
+    <>
+      <PageHeader
+        title="Assinatura"
+        description="Plano, limites de uso e a taxa sobre o faturamento."
+        actions={canOpenPortal(overview) ? <PortalButton /> : null}
+      />
+
+      <div className="space-y-6">
+        {checkoutReturn ? <CheckoutReturnBanner result={checkoutReturn} /> : null}
+
+        {!overview.enabled ? (
+          <Alert tone="info" title="Cobrança não ativada nesta plataforma">
+            Não há planos pagos, taxa sobre faturamento nem cobrança por assinatura. Os limites abaixo são os do plano padrão.
+          </Alert>
+        ) : null}
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Seu plano</CardTitle>
+              {overview.enabled ? <StatusBadge kind="subscription" status={subscription?.status ?? "none"} /> : null}
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <p className="text-xl font-semibold">
+                {currentPlan.name}
+                <span className="ml-2 text-sm font-normal text-muted-foreground">
+                  {currentPlan.monthlyPriceCents === 0 ? "grátis" : `${formatBRL(currentPlan.monthlyPriceCents)}/mês`} · taxa de {feePercent(currentPlan.feeBps)} sobre o faturamento
+                </span>
+              </p>
+              {subscription?.startedAt ? <p className="text-muted-foreground">Assinante desde {formatDate(subscription.startedAt)}.</p> : null}
+              {subscription && active && subscription.currentPeriodEnd ? (
+                <p className="flex items-center gap-2">
+                  <CalendarClock aria-hidden="true" className="size-4 text-muted-foreground" />
+                  {subscription.cancelAtPeriodEnd ? "Termina em" : "Próxima renovação em"} <strong>{formatDate(subscription.currentPeriodEnd)}</strong>
+                </p>
+              ) : null}
+              {subscription?.cancelAtPeriodEnd && active ? (
+                <Alert tone="warning">A assinatura foi cancelada e não será renovada. Até a data acima você mantém o plano; depois volta ao plano padrão, sem apagar nada (só novos cadastros acima do limite são bloqueados).</Alert>
+              ) : null}
+              {subscription?.status === "past_due" ? (
+                <Alert tone="warning" title="Pagamento em atraso">
+                  O Stripe está tentando cobrar novamente. Atualize o cartão pelo portal para manter o plano.
+                </Alert>
+              ) : null}
+              {subscription && !active && subscription.status !== "none" ? (
+                <Alert tone="info">Sua assinatura não está ativa. Você está no plano padrão; assine um plano abaixo para voltar.</Alert>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="sm:flex-col sm:items-start">
+              <CardTitle>Uso do plano</CardTitle>
+              <CardDescription>Limites do plano {currentPlan.name}. Passar do limite bloqueia novos cadastros; nada é apagado.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <UsageMeter label="Lojas" used={overview.usage.stores} limit={currentPlan.limits.stores} />
+              <UsageMeter label="Membros da equipe" used={overview.usage.members} limit={currentPlan.limits.members} hint="Inclui convites pendentes, que ocupam uma vaga até serem aceitos ou revogados." />
+            </CardContent>
+          </Card>
+        </div>
+
+        {overview.enabled ? (
+          <Card>
+            <CardHeader className="sm:flex-col sm:items-start">
+              <CardTitle>Taxa acumulada até agora</CardTitle>
+              <CardDescription>
+                A taxa sobre o faturamento é cobrada junto com a renovação: a fatura da renovação traz duas linhas, a mensalidade do plano e esta taxa. Não há cobrança separada.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {upcomingFee ? (
+                <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Faturamento desde {formatDate(upcomingFee.periodStart)}</dt>
+                    <dd className="text-lg font-semibold tabular-nums">{formatBRL(upcomingFee.revenueCents)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Taxa do plano</dt>
+                    <dd className="text-lg font-semibold tabular-nums">{feePercent(upcomingFee.feeBps)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Taxa estimada</dt>
+                    <dd className="text-lg font-semibold tabular-nums">{formatBRL(upcomingFee.estimatedFeeCents)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Será cobrada na renovação de</dt>
+                    <dd className="text-lg font-semibold">{upcomingFee.renewsAt ? formatDate(upcomingFee.renewsAt) : "—"}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="text-sm text-muted-foreground">Ainda não há faturamento a cobrar: a taxa passa a acumular depois que uma assinatura paga estiver ativa.</p>
+              )}
+              <p className="mt-4 text-xs text-muted-foreground">
+                Faturamento = soma dos pedidos pagos no período, sem pedidos cancelados nem reembolsados (inclui pedidos marcados como pagos manualmente). O valor é uma estimativa até a fatura ser gerada.
+              </p>
+            </CardContent>
+          </Card>
+        ) : null}
+
+        <section aria-labelledby="planos" className="space-y-3">
+          <h2 id="planos" className="text-lg font-semibold">
+            Planos
+          </h2>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {overview.plans.map((plan) => (
+              <PlanCard key={plan.key} plan={plan} current={plan.key === currentPlan.key} overview={overview} />
+            ))}
+          </div>
+        </section>
+
+        {overview.enabled ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Histórico de taxas</CardTitle>
+            </CardHeader>
+            <DataTable
+              caption="Histórico de taxas sobre faturamento"
+              columns={feeColumns}
+              rows={fees}
+              rowKey={(fee) => fee.id}
+              empty={<EmptyState title="Nenhuma taxa cobrada ainda" description="Cada renovação da assinatura gera uma linha aqui, com o faturamento usado no cálculo." />}
+            />
+          </Card>
+        ) : null}
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,263 @@
+import { describe, expect, it } from "vitest";
+import { parseForm } from "@/lib/actions/form";
+import { addShipmentEventSchema, addShipmentSchema, createOrderSchema, paymentLinkSchema, updateShipmentSchema } from "./orders";
+import { createProductSchema, publishProductSchema, updateProductSchema } from "./products";
+import { createCustomerSchema, updateCustomerSchema } from "./customers";
+import { addDomainSchema, createStoreSchema, paymentCredentialsSchema, updateStoreSchema } from "./stores";
+
+const form = (fields: Record<string, string>) => {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(fields)) data.set(key, value);
+  return data;
+};
+
+const U1 = "0b0e4a3c-1c3f-4f4e-9a55-0d2f7a9f1111";
+const U2 = "5a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+describe("parseForm", () => {
+  it("returns pt-BR field errors keyed by field name", () => {
+    const result = parseForm(createCustomerSchema, form({ name: " ", email: "nope", kind: "x" }));
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.failure.fieldErrors).toMatchObject({
+      name: "Nome: campo obrigatório.",
+      email: "E-mail: informe um endereço válido.",
+      kind: "Tipo: escolha varejo ou atacado.",
+    });
+  });
+
+  it("reports missing fields in Portuguese instead of zod's English default", () => {
+    const result = parseForm(createCustomerSchema, form({}));
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.failure.fieldErrors?.name).toBe("Nome: campo obrigatório.");
+  });
+});
+
+describe("customer schemas", () => {
+  it("omits blank optional fields on create and clears them on update", () => {
+    const created = parseForm(createCustomerSchema, form({ name: " Ana ", phone: "", email: "", kind: "wholesale" }));
+    expect(created).toEqual({ success: true, data: { name: "Ana", phone: undefined, email: undefined, kind: "wholesale" } });
+
+    const updated = parseForm(updateCustomerSchema, form({ name: "Ana", phone: "", email: "", kind: "retail" }));
+    expect(updated).toEqual({ success: true, data: { name: "Ana", phone: null, email: null, kind: "retail" } });
+  });
+
+  it("validates phone shape like the API", () => {
+    expect(parseForm(createCustomerSchema, form({ name: "A", phone: "+55 (11) 91234-5678", kind: "retail" })).success).toBe(true);
+    expect(parseForm(createCustomerSchema, form({ name: "A", phone: "12", kind: "retail" })).success).toBe(false);
+  });
+});
+
+describe("product schemas", () => {
+  const base = { sku: "CAM-01", name: "Camiseta", retailPriceCents: "4990", wholesalePriceCents: "", imageUrls: "[]" };
+
+  it("parses cents, optional wholesale price and image list", () => {
+    const parsed = parseForm(createProductSchema, form({ ...base, wholesalePriceCents: "3990", imageUrls: JSON.stringify(["https://cdn.exemplo.com/a.png"]), description: "" }));
+    expect(parsed).toEqual({
+      success: true,
+      data: { sku: "CAM-01", name: "Camiseta", description: undefined, retailPriceCents: 4990, wholesalePriceCents: 3990, imageUrls: ["https://cdn.exemplo.com/a.png"] },
+    });
+  });
+
+  it("accepts uploaded images (local storage URL in development) alongside https ones, keeping the order", () => {
+    const urls = ["https://abc.supabase.co/storage/v1/object/public/b/t/s/product/1.jpg", "http://localhost:3401/v1/dev-uploads/t/s/product/2.png", "https://cdn.exemplo.com/3.webp"];
+    const parsed = parseForm(createProductSchema, form({ ...base, imageUrls: JSON.stringify(urls) }));
+    expect(parsed.success && parsed.data.imageUrls).toEqual(urls);
+  });
+
+  it("rejects bad SKUs, non-https images, too many images and wholesale above retail", () => {
+    expect(parseForm(createProductSchema, form({ ...base, sku: "com espaço" })).success).toBe(false);
+    expect(parseForm(createProductSchema, form({ ...base, imageUrls: JSON.stringify(["http://x.com/a.png"]) })).success).toBe(false);
+    const nine = JSON.stringify(Array.from({ length: 9 }, (_, i) => `https://cdn.exemplo.com/${i}.png`));
+    expect(parseForm(createProductSchema, form({ ...base, imageUrls: nine })).success).toBe(false);
+
+    const wholesale = parseForm(createProductSchema, form({ ...base, wholesalePriceCents: "9999" }));
+    expect(wholesale.success).toBe(false);
+    if (!wholesale.success) expect(wholesale.failure.fieldErrors?.wholesalePriceCents).toMatch(/atacado/);
+  });
+
+  it("rejects malformed JSON lists and invalid cents", () => {
+    expect(parseForm(createProductSchema, form({ ...base, imageUrls: "{oops" })).success).toBe(false);
+    expect(parseForm(createProductSchema, form({ ...base, retailPriceCents: "12,5" })).success).toBe(false);
+    expect(parseForm(createProductSchema, form({ ...base, retailPriceCents: "" })).success).toBe(false);
+  });
+
+  it("maps the active checkbox and clears blank optionals on update", () => {
+    const on = parseForm(updateProductSchema, form({ ...base, description: "", active: "on" }));
+    expect(on.success && on.data).toMatchObject({ active: true, description: null, wholesalePriceCents: null });
+    const off = parseForm(updateProductSchema, form({ ...base }));
+    expect(off.success && off.data.active).toBe(false);
+  });
+
+  it("parses the store publication form", () => {
+    const parsed = parseForm(publishProductSchema, form({ storeId: U1, productId: U2, visible: "on", priceCents: "", position: "3" }));
+    expect(parsed).toEqual({ success: true, data: { storeId: U1, productId: U2, visible: true, priceCents: null, position: 3 } });
+    expect(parseForm(publishProductSchema, form({ storeId: U1, productId: U2, position: "-1" })).success).toBe(false);
+  });
+});
+
+describe("store schemas", () => {
+  it("normalizes the slug and rejects invalid ones with a hint", () => {
+    expect(parseForm(createStoreSchema, form({ name: "Minha Loja", slug: " Minha-Loja " }))).toEqual({ success: true, data: { name: "Minha Loja", slug: "minha-loja" } });
+    const bad = parseForm(createStoreSchema, form({ name: "Minha Loja", slug: "admin" }));
+    expect(bad.success).toBe(false);
+    if (!bad.success) expect(bad.failure.fieldErrors?.slug).toMatch(/reservado/);
+    expect(parseForm(createStoreSchema, form({ name: "A", slug: "ok-slug" })).success).toBe(false);
+  });
+
+  const settings = {
+    storeId: U1,
+    name: "Loja",
+    slug: "loja",
+    status: "active",
+    description: "",
+    logoUrl: "",
+    primaryColor: "",
+    contactEmail: "",
+    contactPhone: "",
+    allowedOrigins: "[]",
+    notifyBuyersOnShipment: "on",
+    notifyBuyersOnRefund: "on",
+  };
+
+  it("maps both e-mail switches: on -> true, absent -> false (the form always carries them)", () => {
+    const on = parseForm(updateStoreSchema, form(settings));
+    expect(on.success && on.data).toMatchObject({ notifyBuyersOnShipment: true, notifyBuyersOnRefund: true });
+    const { notifyBuyersOnShipment: _omitted, ...withoutShipment } = settings;
+    const shipmentOff = parseForm(updateStoreSchema, form(withoutShipment));
+    expect(shipmentOff.success && shipmentOff.data).toMatchObject({ notifyBuyersOnShipment: false, notifyBuyersOnRefund: true });
+    const { notifyBuyersOnRefund: _omittedRefund, ...withoutRefund } = settings;
+    const refundOff = parseForm(updateStoreSchema, form(withoutRefund));
+    expect(refundOff.success && refundOff.data).toMatchObject({ notifyBuyersOnShipment: true, notifyBuyersOnRefund: false });
+  });
+
+  it("accepts an uploaded logo from the API's local storage in development but never plain http elsewhere", () => {
+    const local = parseForm(updateStoreSchema, form({ ...settings, logoUrl: "http://localhost:3401/v1/dev-uploads/t/s/logo/u.png" }));
+    expect(local.success && local.data.logoUrl).toBe("http://localhost:3401/v1/dev-uploads/t/s/logo/u.png");
+    expect(parseForm(updateStoreSchema, form({ ...settings, logoUrl: "http://cdn.exemplo.com/l.png" })).success).toBe(false);
+    const supabase = parseForm(updateStoreSchema, form({ ...settings, logoUrl: "https://abc.supabase.co/storage/v1/object/public/ponteguai-public/t/s/logo/u.png" }));
+    expect(supabase.success).toBe(true);
+  });
+
+  it("clears blank settings with null and keeps the list", () => {
+    const parsed = parseForm(updateStoreSchema, form({ ...settings, primaryColor: "#0F766E", allowedOrigins: JSON.stringify(["https://A.vercel.app/", "https://a.vercel.app", " "]) }));
+    expect(parsed.success && parsed.data).toMatchObject({
+      description: null,
+      logoUrl: null,
+      primaryColor: "#0f766e",
+      contactEmail: null,
+      contactPhone: null,
+      allowedOrigins: ["https://a.vercel.app"],
+    });
+  });
+
+  it("validates logo, color, contact and allowed origins", () => {
+    expect(parseForm(updateStoreSchema, form({ ...settings, logoUrl: "http://x.com/l.png" })).success).toBe(false);
+    expect(parseForm(updateStoreSchema, form({ ...settings, primaryColor: "red" })).success).toBe(false);
+    expect(parseForm(updateStoreSchema, form({ ...settings, contactEmail: "x" })).success).toBe(false);
+    expect(parseForm(updateStoreSchema, form({ ...settings, status: "deleted" })).success).toBe(false);
+    expect(parseForm(updateStoreSchema, form({ ...settings, allowedOrigins: JSON.stringify(["https://x.com/path"]) })).success).toBe(false);
+    expect(parseForm(updateStoreSchema, form({ ...settings, allowedOrigins: JSON.stringify(["https://localhost:3000"]) })).success).toBe(false);
+    const eleven = JSON.stringify(Array.from({ length: 11 }, (_, i) => `https://s${i}.exemplo.com`));
+    expect(parseForm(updateStoreSchema, form({ ...settings, allowedOrigins: eleven })).success).toBe(false);
+  });
+
+  it("cleans hostnames and requires a real domain", () => {
+    expect(parseForm(addDomainSchema, form({ hostname: "HTTPS://Loja.Exemplo.com.br/x" }))).toEqual({ success: true, data: { hostname: "loja.exemplo.com.br" } });
+    expect(parseForm(addDomainSchema, form({ hostname: "localhost" })).success).toBe(false);
+    expect(parseForm(addDomainSchema, form({ hostname: "" })).success).toBe(false);
+  });
+
+  it("validates payment keys without echoing them in errors", () => {
+    expect(parseForm(paymentCredentialsSchema, form({ secretKey: " sk_test_0123456789abcdef ", publicKey: "" }))).toEqual({
+      success: true,
+      data: { secretKey: "sk_test_0123456789abcdef", publicKey: undefined },
+    });
+    const bad = parseForm(paymentCredentialsSchema, form({ secretKey: "curta com espaço" }));
+    expect(bad.success).toBe(false);
+    if (!bad.success) expect(JSON.stringify(bad.failure)).not.toContain("curta com espaço");
+  });
+});
+
+describe("order schemas", () => {
+  const items = [
+    { productId: U2, quantity: 2 },
+    { description: "Frete", unitPriceCents: 1500, quantity: 1 },
+  ];
+
+  it("accepts catalog and off-catalog lines", () => {
+    const parsed = parseForm(createOrderSchema, form({ storeId: U1, customerId: U2, items: JSON.stringify(items), notes: "" }));
+    expect(parsed).toEqual({ success: true, data: { storeId: U1, customerId: U2, items, notes: undefined } });
+  });
+
+  it("rejects empty orders, bad quantities and unknown line shapes", () => {
+    const base = { storeId: U1, customerId: U2 };
+    expect(parseForm(createOrderSchema, form({ ...base, items: "[]" })).success).toBe(false);
+    expect(parseForm(createOrderSchema, form({ ...base, items: JSON.stringify([{ productId: U2, quantity: 0 }]) })).success).toBe(false);
+    expect(parseForm(createOrderSchema, form({ ...base, items: JSON.stringify([{ productId: U2, quantity: 1, unitPriceCents: 1 }]) })).success).toBe(false);
+    expect(parseForm(createOrderSchema, form({ storeId: "x", customerId: U2, items: JSON.stringify(items) })).success).toBe(false);
+  });
+
+  it("drops zero-quantity lines of a new shipment and requires at least one", () => {
+    const ok = parseForm(addShipmentSchema, form({ items: JSON.stringify([{ orderItemId: U1, quantity: 2 }, { orderItemId: U2, quantity: 0 }]), carrier: "Jadlog", trackingCode: "", estimatedDeliveryDate: "2026-12-24" }));
+    expect(ok).toEqual({
+      success: true,
+      data: {
+        items: [{ orderItemId: U1, quantity: 2 }],
+        carrier: "Jadlog",
+        carrierCode: null,
+        trackingCode: null,
+        estimatedDeliveryDate: "2026-12-24",
+        contactName: null,
+        contactPhone: null,
+        notes: null,
+        force: false,
+      },
+    });
+    const empty = parseForm(addShipmentSchema, form({ items: JSON.stringify([{ orderItemId: U1, quantity: 0 }]) }));
+    expect(empty.success).toBe(false);
+    if (!empty.success) expect(empty.failure.fieldErrors?.items).toMatch(/pelo menos um item/);
+  });
+
+  it("validates tracking code, phone, date and status of a shipment update", () => {
+    const base = { shipmentId: U1, status: "posted", carrier: "Correios" };
+    expect(parseForm(updateShipmentSchema, form({ ...base, trackingCode: "AB123456789BR", contactPhone: "+55 11 91234-5678" })).success).toBe(true);
+    expect(parseForm(updateShipmentSchema, form({ ...base, trackingCode: "a" })).success).toBe(false);
+    expect(parseForm(updateShipmentSchema, form({ ...base, trackingCode: "ab#12" })).success).toBe(false);
+    expect(parseForm(updateShipmentSchema, form({ ...base, contactPhone: "x" })).success).toBe(false);
+    expect(parseForm(updateShipmentSchema, form({ ...base, estimatedDeliveryDate: "2026-02-30" })).success).toBe(false);
+    expect(parseForm(updateShipmentSchema, form({ ...base, status: "teleported" })).success).toBe(false);
+  });
+
+  it("drops spaces of a typed tracking code (the API normalizes the rest) and reads the carrier code and the override", () => {
+    const parsed = parseForm(updateShipmentSchema, form({ shipmentId: U1, status: "posted", carrierCode: "correios", carrier: "", trackingCode: " ab 123 456 789 br ", force: "on" }));
+    expect(parsed.success && parsed.data).toMatchObject({ carrierCode: "correios", carrier: null, trackingCode: "ab123456789br", force: true });
+    const free = parseForm(updateShipmentSchema, form({ shipmentId: U1, status: "posted", carrierCode: "", carrier: "Transportadora Silva" }));
+    expect(free.success && free.data).toMatchObject({ carrierCode: null, carrier: "Transportadora Silva", force: false });
+    expect(parseForm(updateShipmentSchema, form({ shipmentId: U1, status: "posted", carrierCode: "Correios!" })).success).toBe(false);
+  });
+
+  it("validates a manual shipment event: description, optional place, Brasília time (not in the future) and the buyer switch", () => {
+    const base = { shipmentId: U1, description: "  Objeto postado na agência  " };
+    const parsed = parseForm(addShipmentEventSchema, form({ ...base, location: " Foz do Iguaçu/PR ", occurredAt: "2026-01-02T10:30", visibleToBuyer: "on" }));
+    expect(parsed).toEqual({
+      success: true,
+      data: { shipmentId: U1, description: "Objeto postado na agência", location: "Foz do Iguaçu/PR", occurredAt: "2026-01-02T13:30:00.000Z", visibleToBuyer: true },
+    });
+    const minimal = parseForm(addShipmentEventSchema, form(base));
+    expect(minimal.success && minimal.data).toEqual({ shipmentId: U1, description: "Objeto postado na agência", visibleToBuyer: false });
+    expect(parseForm(addShipmentEventSchema, form({ ...base, description: "" })).success).toBe(false);
+    expect(parseForm(addShipmentEventSchema, form({ ...base, description: "x".repeat(501) })).success).toBe(false);
+    expect(parseForm(addShipmentEventSchema, form({ ...base, location: "x".repeat(201) })).success).toBe(false);
+    const future = parseForm(addShipmentEventSchema, form({ ...base, occurredAt: "2999-01-01T10:00" }));
+    expect(!future.success && future.failure.fieldErrors?.occurredAt).toMatch(/futuro/);
+    expect(parseForm(addShipmentEventSchema, form({ ...base, occurredAt: "ontem" })).success).toBe(false);
+  });
+
+  it("parses payment link options", () => {
+    expect(parseForm(paymentLinkSchema, form({ acceptedMethods: JSON.stringify(["pix"]), maxInstallments: "3" }))).toEqual({ success: true, data: { acceptedMethods: ["pix"], maxInstallments: 3 } });
+    expect(parseForm(paymentLinkSchema, form({ acceptedMethods: "[]", maxInstallments: "1" })).success).toBe(false);
+    expect(parseForm(paymentLinkSchema, form({ acceptedMethods: '["pix"]', maxInstallments: "13" })).success).toBe(false);
+  });
+});

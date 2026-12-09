@@ -1,0 +1,17 @@
+.git
+.github
+node_modules
+.next
+out
+coverage
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.pnpm-store
+Dockerfile
+.dockerignore
+e2e
+npm-debug.log*
+.vscode
+.idea

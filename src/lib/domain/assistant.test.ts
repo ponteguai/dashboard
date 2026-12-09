@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import { AGENT_TOOLS } from "@/lib/api/types";
+import {
+  CHANNEL_STATUS,
+  CONVERSATION_STATUS,
+  contactLabel,
+  conversationActions,
+  formatPhone,
+  normalizeTools,
+  qrImageSrc,
+  sanitizePairingCode,
+  SENDER_LABEL,
+  TOOL_INFO,
+  toolsSummary,
+  whatsappLink,
+} from "./assistant";
+import { statusMeta } from "./status";
+
+describe("tool descriptions", () => {
+  it("describe exactly the tools the API supports, in pt-BR", () => {
+    expect(Object.keys(TOOL_INFO).sort()).toEqual([...AGENT_TOOLS].sort());
+    for (const tool of AGENT_TOOLS) {
+      expect(TOOL_INFO[tool].label.length).toBeGreaterThan(3);
+      expect(TOOL_INFO[tool].description.length).toBeGreaterThan(30);
+    }
+  });
+
+  it("normalizes a tool list to known tools, unique, in canonical order", () => {
+    expect(normalizeTools(["handoff_to_human", "search_catalog", "search_catalog", "hack"])).toEqual(["search_catalog", "handoff_to_human"]);
+    expect(normalizeTools([])).toEqual([]);
+  });
+
+  it("summarizes tools for lists", () => {
+    expect(toolsSummary([])).toMatch(/Nenhuma/);
+    expect(toolsSummary([...AGENT_TOOLS])).toBe("Todas as ferramentas");
+    expect(toolsSummary(["search_catalog", "create_order"])).toBe("Consultar catálogo, Criar pedido");
+  });
+});
+
+describe("status labels", () => {
+  it("covers channel, conversation, request, subscription and fee statuses", () => {
+    expect(Object.keys(CHANNEL_STATUS).sort()).toEqual(["connected", "connecting", "created", "disconnected"]);
+    expect(Object.keys(CONVERSATION_STATUS).sort()).toEqual(["ai", "closed", "human"]);
+    expect(statusMeta("channel", "connected")).toEqual({ label: "Conectado", tone: "success" });
+    expect(statusMeta("conversation", "human").label).toBe("Com a equipe");
+    expect(statusMeta("orderRequest", "pending").tone).toBe("warning");
+    expect(statusMeta("subscription", "past_due").label).toBe("Pagamento em atraso");
+    expect(statusMeta("fee", "waived").label).toBe("Isenta");
+    expect(SENDER_LABEL).toEqual({ contact: "Cliente", agent: "Agente", staff: "Equipe" });
+  });
+});
+
+describe("qrImageSrc", () => {
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
+  it("keeps a raster data URL as is", () => {
+    expect(qrImageSrc(`data:image/png;base64,${png}`)).toBe(`data:image/png;base64,${png}`);
+    expect(qrImageSrc(`data:image/jpeg;base64,${png}`)).toBe(`data:image/jpeg;base64,${png}`);
+  });
+
+  it("wraps bare base64 as PNG", () => {
+    expect(qrImageSrc(` ${png} `)).toBe(`data:image/png;base64,${png}`);
+  });
+
+  it("rejects anything that is not a small base64 raster image", () => {
+    for (const value of [
+      null,
+      undefined,
+      "",
+      "https://evil.example/qr.png",
+      "javascript:alert(1)",
+      "data:text/html;base64,PHNjcmlwdD4=",
+      "data:image/svg+xml;base64,PHN2Zz4=",
+      `data:image/png;base64,${png}"><script>`,
+      "not base64 !!",
+    ]) {
+      expect(qrImageSrc(value)).toBeNull();
+    }
+    expect(qrImageSrc("A".repeat(200_001))).toBeNull();
+  });
+});
+
+describe("sanitizePairingCode", () => {
+  it("accepts letters, digits and dashes only", () => {
+    expect(sanitizePairingCode(" ABCD-1234 ")).toBe("ABCD-1234");
+    expect(sanitizePairingCode("AB")).toBeNull();
+    expect(sanitizePairingCode("<b>x</b>")).toBeNull();
+    expect(sanitizePairingCode(null)).toBeNull();
+  });
+});
+
+describe("contacts", () => {
+  it("formats Brazilian numbers and falls back to +digits", () => {
+    expect(formatPhone("5511912345678")).toBe("+55 11 91234-5678");
+    expect(formatPhone("551133334444")).toBe("+55 11 3333-4444");
+    expect(formatPhone("595981123456")).toBe("+595981123456");
+    expect(contactLabel({ contactName: " Ana ", contactPhone: "5511912345678" })).toBe("Ana");
+    expect(contactLabel({ contactName: null, contactPhone: "5511912345678" })).toBe("+55 11 91234-5678");
+  });
+
+  it("builds wa.me links from digits only", () => {
+    expect(whatsappLink("+55 11 91234-5678")).toBe("https://wa.me/5511912345678");
+    expect(whatsappLink("abc")).toBeNull();
+  });
+});
+
+describe("conversationActions", () => {
+  it("offers every other state", () => {
+    expect(conversationActions("ai").map((action) => action.status)).toEqual(["human", "closed"]);
+    expect(conversationActions("human").map((action) => action.status)).toEqual(["ai", "closed"]);
+    expect(conversationActions("closed").map((action) => action.status)).toEqual(["ai", "human"]);
+  });
+});

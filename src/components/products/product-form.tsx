@@ -1,0 +1,79 @@
+"use client";
+
+import { FormError } from "@/components/forms/form-error";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox, Input, Textarea } from "@/components/ui/input";
+import { FormField, fieldAria } from "@/components/ui/form-field";
+import { MoneyInput } from "@/components/ui/money-input";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { createProductAction, updateProductAction } from "@/app/(dashboard)/products/actions";
+import { useFormAction } from "@/hooks/use-form-action";
+import type { Product } from "@/lib/api/types";
+import type { UploadsConfig } from "@/lib/domain/uploads";
+import { ProductImages } from "./product-images";
+
+interface ProductFormProps {
+  product?: Product;
+  readOnly?: boolean;
+  /** Store used for image upload tickets (null: the tenant has no store yet). */
+  uploadStoreId: string | null;
+  uploads: UploadsConfig;
+}
+
+export function ProductForm({ product, readOnly = false, uploadStoreId, uploads }: ProductFormProps) {
+  const editing = Boolean(product);
+  const form = useFormAction(editing ? updateProductAction : createProductAction, { successMessage: editing ? "Produto salvo." : undefined });
+  const error = form.fieldError;
+
+  return (
+    <form onSubmit={form.onSubmit} noValidate>
+      <fieldset disabled={readOnly || form.pending} className="min-w-0">
+        <Card>
+          <CardHeader>
+            <CardTitle>{editing ? "Dados do produto" : "Novo produto"}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {product ? <input type="hidden" name="productId" value={product.id} /> : null}
+            <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
+              <FormField label="SKU" htmlFor="sku" error={error("sku")} hint="Código único. Letras, números, ponto, hífen e sublinhado." required>
+                <Input {...fieldAria("sku", { hint: true, error: error("sku") })} name="sku" defaultValue={product?.sku} maxLength={64} required />
+              </FormField>
+              <FormField label="Nome" htmlFor="name" error={error("name")} required>
+                <Input {...fieldAria("name", { error: error("name") })} name="name" defaultValue={product?.name} maxLength={200} required />
+              </FormField>
+            </div>
+            <FormField label="Descrição" htmlFor="description" error={error("description")} hint="Exibida nas lojas. Até 5000 caracteres.">
+              <Textarea {...fieldAria("description", { hint: true, error: error("description") })} name="description" defaultValue={product?.description ?? ""} rows={4} maxLength={5000} />
+            </FormField>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Preço de varejo" htmlFor="retailPrice" error={error("retailPriceCents")} required>
+                <MoneyInput id="retailPrice" name="retailPriceCents" defaultCents={product?.retailPriceCents} aria-invalid={error("retailPriceCents") ? true : undefined} />
+              </FormField>
+              <FormField label="Preço de atacado (opcional)" htmlFor="wholesalePrice" error={error("wholesalePriceCents")} hint="Aplicado automaticamente a clientes de atacado.">
+                <MoneyInput id="wholesalePrice" name="wholesalePriceCents" defaultCents={product?.wholesalePriceCents} aria-invalid={error("wholesalePriceCents") ? true : undefined} aria-describedby="wholesalePrice-hint" />
+              </FormField>
+            </div>
+            <ProductImages defaultUrls={product?.imageUrls} error={error("imageUrls")} storeId={uploadStoreId} uploads={uploads} />
+            {editing ? (
+              <label className="flex items-start gap-3 rounded-lg border border-border p-3">
+                <Checkbox name="active" defaultChecked={product?.active} className="mt-0.5" />
+                <span className="text-sm">
+                  <span className="block font-medium">Produto ativo</span>
+                  <span className="text-muted-foreground">Desativar esconde o produto de todas as lojas e impede novos pedidos, sem apagar o histórico.</span>
+                </span>
+              </label>
+            ) : null}
+            <FormError state={form.state} />
+          </CardContent>
+          {!readOnly ? (
+            <CardFooter>
+              <SubmitButton pending={form.pending} pendingLabel="Salvando…">
+                {editing ? "Salvar alterações" : "Criar produto"}
+              </SubmitButton>
+            </CardFooter>
+          ) : null}
+        </Card>
+      </fieldset>
+    </form>
+  );
+}

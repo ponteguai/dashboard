@@ -1,0 +1,126 @@
+"use client";
+
+import { updateStoreAction } from "@/app/(dashboard)/stores/actions";
+import { FormError } from "@/components/forms/form-error";
+import { Alert } from "@/components/ui/alert";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormField, fieldAria } from "@/components/ui/form-field";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { Switch } from "@/components/ui/switch";
+import { useFormAction } from "@/hooks/use-form-action";
+import type { Store } from "@/lib/api/types";
+import type { UploadsConfig } from "@/lib/domain/uploads";
+import { ColorField } from "./color-field";
+import { LogoField } from "./logo-field";
+import { OriginsEditor } from "./origins-editor";
+import { SlugField } from "./slug-field";
+
+export function StoreSettingsForm({ store, readOnly, uploads }: { store: Store; readOnly: boolean; uploads: UploadsConfig }) {
+  const form = useFormAction(updateStoreAction, { successMessage: "Configurações salvas." });
+  const error = form.fieldError;
+
+  return (
+    <form onSubmit={form.onSubmit} noValidate className="space-y-6">
+      <input type="hidden" name="storeId" value={store.id} />
+      <fieldset disabled={readOnly || form.pending} className="min-w-0 space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Identificação</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Nome da loja" htmlFor="name" error={error("name")} required>
+              <Input {...fieldAria("name", { error: error("name") })} name="name" defaultValue={store.name} maxLength={120} required />
+            </FormField>
+            <FormField label="Status" htmlFor="status" error={error("status")} hint="Lojas suspensas deixam de aparecer para os compradores.">
+              <Select {...fieldAria("status", { hint: true, error: error("status") })} name="status" defaultValue={store.status}>
+                <option value="active">Ativa</option>
+                <option value="suspended">Suspensa</option>
+              </Select>
+            </FormField>
+            <div className="space-y-2 sm:col-span-2">
+              <SlugField defaultValue={store.slug} error={error("slug")} hint="Faz parte do endereço público da loja." />
+              <Alert tone="warning">Ao trocar o slug, o endereço anterior continua reservado e os links antigos são redirecionados para o novo. Mesmo assim, atualize onde você divulgou o endereço.</Alert>
+            </div>
+            <FormField label="Descrição" htmlFor="description" error={error("description")} hint="Exibida na vitrine. Até 500 caracteres." className="sm:col-span-2">
+              <Textarea {...fieldAria("description", { hint: true, error: error("description") })} name="description" defaultValue={store.description ?? ""} maxLength={500} />
+            </FormField>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Aparência e contato (públicos)</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5 sm:col-span-2">
+              <p className="text-sm font-medium">Logo</p>
+              <LogoField storeId={store.id} defaultUrl={store.logoUrl} error={error("logoUrl")} uploads={uploads} />
+            </div>
+            <FormField label="Cor principal" htmlFor="primaryColor" error={error("primaryColor")} hint="Formato #rrggbb.">
+              <ColorField id="primaryColor" name="primaryColor" defaultValue={store.primaryColor} error={error("primaryColor")} />
+            </FormField>
+            <div className="hidden sm:block" />
+            <FormField
+              label="E-mail de contato"
+              htmlFor="contactEmail"
+              error={error("contactEmail")}
+              hint="Público: aparece na loja e é usado como Reply-To dos e-mails de confirmação enviados aos compradores, para que as respostas cheguem até você."
+            >
+              <Input {...fieldAria("contactEmail", { hint: true, error: error("contactEmail") })} name="contactEmail" type="email" defaultValue={store.contactEmail ?? ""} maxLength={200} />
+            </FormField>
+            <FormField label="Telefone / WhatsApp de contato" htmlFor="contactPhone" error={error("contactPhone")} hint="Público: exibido aos compradores (por exemplo como link de WhatsApp).">
+              <Input {...fieldAria("contactPhone", { hint: true, error: error("contactPhone") })} name="contactPhone" type="tel" defaultValue={store.contactPhone ?? ""} maxLength={30} />
+            </FormField>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Notificações aos compradores</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <label className="flex items-start gap-3">
+              <Switch name="notifyBuyersOnShipment" defaultChecked={store.notifyBuyersOnShipment !== false} aria-describedby="notify-hint" className="mt-0.5" />
+              <span className="text-sm">
+                <span className="block font-medium">Avisar o comprador por e-mail quando o envio mudar de status</span>
+                <span id="notify-hint" className="text-muted-foreground">
+                  Envia um e-mail quando um envio é postado (ou entra em trânsito), entregue ou tem problema na entrega. O e-mail sai em nome da loja e as respostas
+                  chegam ao e-mail de contato. Pedidos de clientes sem e-mail não recebem aviso.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3">
+              <Switch name="notifyBuyersOnRefund" defaultChecked={store.notifyBuyersOnRefund !== false} aria-describedby="notify-refund-hint" className="mt-0.5" />
+              <span className="text-sm">
+                <span className="block font-medium">Avisar o comprador por e-mail quando houver reembolso</span>
+                <span id="notify-refund-hint" className="text-muted-foreground">
+                  Envia um e-mail quando um reembolso do pedido é concluído (inclusive o registrado manualmente), uma vez por reembolso. Pedidos de clientes sem e-mail não recebem aviso.
+                </span>
+              </span>
+            </label>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Integração com front externo</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <OriginsEditor defaultOrigins={store.allowedOrigins} error={error("allowedOrigins")} />
+          </CardContent>
+        </Card>
+
+        <FormError state={form.state} />
+        {!readOnly ? (
+          <div className="flex justify-end">
+            <SubmitButton pending={form.pending} pendingLabel="Salvando…">
+              Salvar configurações
+            </SubmitButton>
+          </div>
+        ) : null}
+      </fieldset>
+      {readOnly ? <CardFooter className="justify-start text-sm text-muted-foreground">Somente administradores podem alterar as configurações da loja.</CardFooter> : null}
+    </form>
+  );
+}

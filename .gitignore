@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+coverage
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.local
+.env.production
+.env.*.local
+.pnpm-store
+.vercel
+
+# e2e (Playwright) run output
+e2e/playwright-report
+e2e/test-results
+e2e/blob-report
