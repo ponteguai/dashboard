@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@v4
 
       # The pnpm version comes from "packageManager" in package.json
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v4
         with:
@@ -121,7 +121,7 @@ jobs:
           path: ponteguai-api
           persist-credentials: false
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 12.5.1
 
