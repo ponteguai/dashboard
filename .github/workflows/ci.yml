@@ -32,7 +32,7 @@ jobs:
         with:
           fetch-depth: 0 # the check compares the version with the release tags
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Check version, CHANGELOG and tags
@@ -48,7 +48,7 @@ jobs:
       # The pnpm version comes from "packageManager" in package.json
       - uses: pnpm/action-setup@v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -125,7 +125,7 @@ jobs:
         with:
           version: 12.5.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
