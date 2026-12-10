@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { billing } from "@/lib/api/billing";
 import type { FeePeriod, PlanView } from "@/lib/api/types";
 import { getSession } from "@/lib/auth/session";
-import { canOpenPortal, canStartCheckout, FEE_KIND, feePercent, formatLimit, hasActiveSubscription, parseCheckoutReturn } from "@/lib/domain/billing";
+import { canOpenPortal, canStartCheckout, FEE_KIND, feePercent, formatLimit, hasActiveSubscription, monthlyResetText, parseCheckoutReturn, PLAN_RESOURCES } from "@/lib/domain/billing";
 import type { SearchParams } from "@/lib/domain/pagination";
 import { isTenantSuspended } from "@/lib/domain/suspension";
 import { formatDate } from "@/lib/format/date";
@@ -53,14 +53,12 @@ function PlanCard({ plan, current, overview }: { plan: PlanView; current: boolea
       </CardHeader>
       <CardContent className="space-y-4">
         <ul className="space-y-2 text-sm">
-          <li className="flex items-center gap-2">
-            <Check aria-hidden="true" className="size-4 text-success" />
-            Lojas: <strong>{formatLimit(plan.limits.stores)}</strong>
-          </li>
-          <li className="flex items-center gap-2">
-            <Check aria-hidden="true" className="size-4 text-success" />
-            Membros da equipe: <strong>{formatLimit(plan.limits.members)}</strong>
-          </li>
+          {PLAN_RESOURCES.map((resource) => (
+            <li key={resource.limitKey} className="flex items-center gap-2">
+              <Check aria-hidden="true" className="size-4 text-success" />
+              {resource.planLabel}: <strong>{formatLimit(plan.limits[resource.limitKey])}</strong>
+            </li>
+          ))}
           <li className="flex items-center gap-2">
             <Percent aria-hidden="true" className="size-4 text-muted-foreground" />
             Taxa sobre faturamento: <strong>{feePercent(plan.feeBps)}</strong>
@@ -152,11 +150,20 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           <Card>
             <CardHeader className="sm:flex-col sm:items-start">
               <CardTitle>Uso do plano</CardTitle>
-              <CardDescription>Limites do plano {currentPlan.name}. Passar do limite bloqueia novos cadastros; nada é apagado.</CardDescription>
+              <CardDescription>Limites do plano {currentPlan.name}. Passar do limite bloqueia novos cadastros e usos; nada é apagado.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
-              <UsageMeter label="Lojas" used={overview.usage.stores} limit={currentPlan.limits.stores} />
-              <UsageMeter label="Membros da equipe" used={overview.usage.members} limit={currentPlan.limits.members} hint="Inclui convites pendentes, que ocupam uma vaga até serem aceitos ou revogados." />
+              {PLAN_RESOURCES.map((resource) => (
+                <UsageMeter
+                  key={resource.usageKey}
+                  label={resource.label}
+                  used={overview.usage[resource.usageKey]}
+                  limit={currentPlan.limits[resource.limitKey]}
+                  fullText={resource.fullText}
+                  upgradeHref="#planos"
+                  hint={[resource.hint, resource.monthly ? monthlyResetText(overview.monthlyPeriod.end) : undefined].filter(Boolean).join(" ") || undefined}
+                />
+              ))}
             </CardContent>
           </Card>
         </div>

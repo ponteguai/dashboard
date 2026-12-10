@@ -8,8 +8,8 @@ const BAR: Record<ReturnType<typeof usageOf>["level"], string> = {
   unlimited: "bg-primary/40",
 };
 
-/** Usage versus a plan limit, as an accessible progress bar. */
-export function UsageMeter({ label, used, limit, hint }: { label: string; used: number; limit: number | null; hint?: string }) {
+/** Usage versus a plan limit, as an accessible progress bar. `fullText` replaces the default message at the limit; `upgradeHref` adds an upgrade link there. */
+export function UsageMeter({ label, used, limit, hint, fullText, upgradeHref }: { label: string; used: number; limit: number | null; hint?: string; fullText?: string; upgradeHref?: string }) {
   const usage = usageOf(used, limit);
   return (
     <div className="space-y-1.5">
@@ -30,7 +30,19 @@ export function UsageMeter({ label, used, limit, hint }: { label: string; used: 
       >
         <div className={cn("h-full rounded-full transition-[width]", BAR[usage.level])} style={{ width: `${usage.percent ?? 12}%` }} />
       </div>
-      {usage.level === "full" ? <p className="text-xs font-medium text-destructive">Limite atingido: não é possível adicionar mais.</p> : null}
+      {usage.level === "full" ? (
+        <p className="text-xs font-medium text-destructive">
+          {fullText ?? "Limite atingido: não é possível adicionar mais."}
+          {upgradeHref ? (
+            <>
+              {" "}
+              <a href={upgradeHref} className="underline underline-offset-2">
+                Ver planos e fazer upgrade
+              </a>
+            </>
+          ) : null}
+        </p>
+      ) : null}
       {usage.level === "warning" ? <p className="text-xs text-warning">Perto do limite do plano.</p> : null}
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>

@@ -374,7 +374,7 @@ Back-office da equipe da plataforma, visualmente distinto (faixa escura "Adminis
   (`withAdmin`). O link no menu usa a mesma verificação, guardada por 60 s por usuário na memória do servidor (custa um
   403 barato por minuto para quem não é admin); `/admin` em si é sempre verificado ao vivo.
 - **Telas**: Visão geral, Empresas (busca, status, plano, paginação com total), Detalhe da empresa (perfil, membros, lojas
-  e domínios, assinatura, uso x limites, GMV por mês em barras acessíveis, tarefas de IA, atividade recente, **suspender /
+  e domínios, assinatura, uso x limites (as seis dimensões, com os contadores mensais), GMV por mês em barras acessíveis, tarefas de IA, atividade recente, **suspender /
   reativar** com motivo obrigatório e confirmação, auditado), Auditoria (todas as empresas), Tarefas de IA (`dead|failed`
   + reenfileirar), **Reembolsos pendentes**, Domínios e Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período).
 - **Reembolsos pendentes** (`/admin/refunds?status=pending|succeeded|failed`, com `X-Total-Count`): a fila dos reembolsos
@@ -440,8 +440,10 @@ operam a empresa **com a função de quem entrou**. Vem **desligado por padrão*
   `owner`; o último proprietário não pode ser rebaixado nem removido. Convites (admin/operador/suporte): o link
   `${NEXT_PUBLIC_APP_URL}/invite?token=...` aparece **uma única vez** (a API também envia por e-mail). 402 mostra o CTA
   para `/settings/billing`.
-- **`/settings/billing`** (`billing:manage`): visão geral (`GET /v1/billing`), planos, uso x limites (membros incluem
-  convites pendentes), taxa acumulada (a taxa sobre faturamento entra como segunda linha na mesma fatura de renovação),
+- **`/settings/billing`** (`billing:manage`): visão geral (`GET /v1/billing`), planos (cada card lista os seis limites, "Ilimitado" quando
+  `null`), uso x limites das seis dimensões do plano (lojas, membros incluindo convites pendentes, números de WhatsApp, agentes de IA e, por
+  mês, respostas da IA e gerações de design com IA, com a data de renovação de `monthlyPeriod.end`; barra âmbar a partir de 80 % e vermelha
+  com link de upgrade no limite), taxa acumulada (a taxa sobre faturamento entra como segunda linha na mesma fatura de renovação),
   histórico (`/billing/fees`). Assinar = `POST /billing/checkout` e redirecionamento (a URL do Stripe só é aceita se for
   `https`); quem já tem assinatura ativa usa o portal (`POST /billing/portal`). Sem Stripe configurado na API
   (`enabled: false`) a página explica que não há planos nem cobrança.
@@ -499,8 +501,8 @@ Depois o `publicUrl` entra em `imageUrls` do produto (até 8, ordem = ordem da l
   `STORAGE_PROVIDER=local` da API serve os arquivos). Se a API devolver um ticket para uma origem diferente, o uploader
   recusa antes do PUT com a explicação.
 - **CORS do bucket (a configurar fora deste repositório)**: é uma requisição cross-origin com *preflight* (`Content-Type`
-  não é "simples"). O Storage do Supabase normalmente já responde CORS para qualquer origem; se houver CDN na frente
-  (`STORAGE_PUBLIC_BASE_URL`) ou um bucket S3 compatível, libere a origem do painel (`NEXT_PUBLIC_APP_URL`) com os métodos
+  não é "simples"). O Storage do Supabase normalmente já responde CORS para qualquer origem; se houver um CDN ou um bucket S3
+  compatível na frente, libere a origem do painel (`NEXT_PUBLIC_APP_URL`) com os métodos
   `PUT` e `OPTIONS` e os cabeçalhos de requisição `Content-Type`, `x-upsert` e `Cache-Control` (mais qualquer outro que o
   ticket traga), `Access-Control-Max-Age` de alguns minutos. Falha de rede no PUT aparece como "Falha de rede durante o
   envio… pode ser CORS". O bucket (público) é quem impõe tipo e tamanho: `allowed_mime_types` = os 4 formatos e

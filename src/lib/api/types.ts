@@ -540,10 +540,29 @@ export type SubscriptionStatus =
   | "unpaid"
   | "paused";
 
+/** Every key is always present; `null` = unlimited. */
 export interface PlanLimits {
-  /** null = unlimited */
   stores: number | null;
   members: number | null;
+  /** WhatsApp numbers. */
+  channels: number | null;
+  /** AI agents. */
+  agents: number | null;
+  /** Messages the AI agents send per calendar month (Brazil, UTC-3). */
+  aiRepliesPerMonth: number | null;
+  /** Successful AI design-studio generations per calendar month. */
+  designRunsPerMonth: number | null;
+}
+
+/** What is in use against the plan; `aiReplies` and `designRuns` are counted in the current month. */
+export interface PlanUsage {
+  stores: number;
+  /** Includes pending invitations (they hold a seat). */
+  members: number;
+  channels: number;
+  agents: number;
+  aiReplies: number;
+  designRuns: number;
 }
 
 export interface PlanView {
@@ -567,8 +586,9 @@ export interface BillingOverview {
     currentPeriodEnd: string | null;
     cancelAtPeriodEnd: boolean;
   } | null;
-  /** `members` includes pending invitations (they hold a seat). */
-  usage: { stores: number; members: number };
+  usage: PlanUsage;
+  /** The calendar month in Brazil that the monthly counters (`aiReplies`, `designRuns`) belong to. */
+  monthlyPeriod: { start: string; end: string };
   upcomingFee: {
     periodStart: string;
     revenueCents: number;
@@ -787,7 +807,7 @@ export interface AdminTenantDetail {
   }>;
   subscription: { status: string; planKey: string | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean } | null;
   plan: { key: string; name: string };
-  usage: { stores: { used: number; limit: number | null }; members: { used: number; limit: number | null } };
+  usage: { [K in keyof PlanUsage]: { used: number; limit: number | null } };
   /** Live orders only. */
   gmvByMonth: Array<{ month: string; gmvCents: number; orders: number }>;
   /** Test orders of all the tenant's stores. */

@@ -80,6 +80,15 @@ describe("friendlyError", () => {
     expect(translateApiMessage("Invitation is invalid or has expired")).toBe("Convite inválido, expirado ou já utilizado.");
     expect(translateApiMessage("something else entirely")).toBeNull();
   });
+
+  it("translates the plan limit messages of every limited resource, keeping the plan name and number", () => {
+    const limit = (text: string) => friendlyError(make(402, "plan_limit_reached", text)).message;
+    expect(limit("the Free plan allows 1 WhatsApp number: upgrade to connect more")).toBe("O plano Free permite 1 número de WhatsApp. Faça upgrade para ter mais.");
+    expect(limit("the Pro plan allows 3 AI agents: upgrade to add more")).toBe("O plano Pro permite 3 agentes de IA. Faça upgrade para ter mais.");
+    expect(limit("the Pro plan allows 2 team members: upgrade to add more")).toBe("O plano Pro permite 2 membros da equipe. Faça upgrade para ter mais.");
+    expect(limit("the Free plan allows 1 store: upgrade to add more")).toBe("O plano Free permite 1 loja. Faça upgrade para ter mais.");
+    expect(limit("the Free plan allows 5 AI design runs per month: upgrade or wait for next month")).toBe("O plano Free permite 5 gerações de design com IA por mês. Faça upgrade ou aguarde o próximo mês.");
+  });
 });
 
 describe("friendly messages for rate limits, outages and image uploads", () => {

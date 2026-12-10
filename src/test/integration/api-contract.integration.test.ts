@@ -161,7 +161,7 @@ import type { ActionFailure, ActionResult } from "@/lib/actions/result";
 import { getSession } from "@/lib/auth/session";
 import { TENANT_COOKIE } from "@/lib/auth/tenant";
 import { addressLabelText } from "@/lib/domain/address";
-import { canOpenPortal, canStartCheckout, usageOf } from "@/lib/domain/billing";
+import { canOpenPortal, canStartCheckout, PLAN_RESOURCES, usageOf } from "@/lib/domain/billing";
 import { allowedShipmentStatuses, canAddShipment, canCancelOrder, canMarkPaid, itemAllocations, orderTotal, unallocatedItems, unitPriceFor } from "@/lib/domain/orders";
 import { buildOrderTrackingUrl, storefrontBaseUrl, withPreviewToken } from "@/lib/domain/urls";
 import { defaultTheme, draftToTheme, effectivePalette, isPreviewExpired, minutesLeft, themeToDraft } from "@/lib/domain/theme";
@@ -990,6 +990,11 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     expect(overview.plans.some((plan) => plan.key === overview.currentPlan.key)).toBe(true);
     expect(overview.usage.stores).toBe(1);
     expect(overview.usage.members).toBeGreaterThanOrEqual(1);
+    for (const resource of PLAN_RESOURCES) {
+      expect(overview.usage[resource.usageKey]).toBeGreaterThanOrEqual(0);
+      expect(resource.limitKey in overview.currentPlan.limits).toBe(true);
+    }
+    expect(new Date(overview.monthlyPeriod.end).getTime()).toBeGreaterThan(new Date(overview.monthlyPeriod.start).getTime());
     const storeUsage = usageOf(overview.usage.stores, overview.currentPlan.limits.stores);
     expect(["ok", "warning", "full", "unlimited"]).toContain(storeUsage.level);
 

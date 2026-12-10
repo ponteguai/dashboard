@@ -1,4 +1,5 @@
-import type { BillingOverview, FeePeriod, PlanLimits, PlanView, SubscriptionStatus } from "@/lib/api/types";
+import type { BillingOverview, FeePeriod, PlanLimits, PlanUsage, PlanView, SubscriptionStatus } from "@/lib/api/types";
+import { formatDate } from "@/lib/format/date";
 import type { StatusMeta } from "./status";
 
 /** `150` bps -> `1,5%`. */
@@ -37,6 +38,62 @@ export function usageOf(used: number, limit: number | null): Usage {
 
 export function limitOf(limits: PlanLimits, resource: keyof PlanLimits): number | null {
   return limits[resource];
+}
+
+export interface PlanResource {
+  /** Key in the plan usage (`BillingOverview.usage`, `AdminTenantDetail.usage`). */
+  usageKey: keyof PlanUsage;
+  /** Key of the matching limit in `PlanLimits`. */
+  limitKey: keyof PlanLimits;
+  /** Label of the usage meter. */
+  label: string;
+  /** Label of the limit in the plan cards. */
+  planLabel: string;
+  /** Counted in the calendar month (resets) instead of the current total. */
+  monthly: boolean;
+  /** What happens at the limit, shown when it is reached. */
+  fullText: string;
+  hint?: string;
+}
+
+/** Every dimension a plan limits, in display order. */
+export const PLAN_RESOURCES: readonly PlanResource[] = [
+  { usageKey: "stores", limitKey: "stores", label: "Lojas", planLabel: "Lojas", monthly: false, fullText: "Limite atingido: não é possível criar mais lojas." },
+  {
+    usageKey: "members",
+    limitKey: "members",
+    label: "Membros da equipe",
+    planLabel: "Membros da equipe",
+    monthly: false,
+    fullText: "Limite atingido: não é possível convidar mais pessoas.",
+    hint: "Inclui convites pendentes, que ocupam uma vaga até serem aceitos ou revogados.",
+  },
+  { usageKey: "channels", limitKey: "channels", label: "Números de WhatsApp", planLabel: "Números de WhatsApp", monthly: false, fullText: "Limite atingido: não é possível conectar mais números." },
+  { usageKey: "agents", limitKey: "agents", label: "Agentes de IA", planLabel: "Agentes de IA", monthly: false, fullText: "Limite atingido: não é possível criar mais agentes." },
+  {
+    usageKey: "aiReplies",
+    limitKey: "aiRepliesPerMonth",
+    label: "Respostas da IA no mês",
+    planLabel: "Respostas da IA por mês",
+    monthly: true,
+    fullText: "Limite do mês atingido: novas conversas passam para uma pessoa da equipe até o limite renovar.",
+    hint: "Mensagens enviadas pelos agentes de IA no mês corrente.",
+  },
+  {
+    usageKey: "designRuns",
+    limitKey: "designRunsPerMonth",
+    label: "Gerações de design com IA no mês",
+    planLabel: "Gerações de design com IA por mês",
+    monthly: true,
+    fullText: "Limite do mês atingido: não é possível gerar novos designs com IA até o limite renovar.",
+    hint: "Só contam as gerações concluídas com sucesso.",
+  },
+];
+
+/** `Renova em 01/01/2027`: when the monthly counters start over (`monthlyPeriod.end`). */
+export function monthlyResetText(periodEnd: string | null | undefined): string | undefined {
+  const date = formatDate(periodEnd);
+  return date === "—" ? undefined : `Renova em ${date}.`;
 }
 
 export const SUBSCRIPTION_STATUS: Record<SubscriptionStatus, StatusMeta> = {

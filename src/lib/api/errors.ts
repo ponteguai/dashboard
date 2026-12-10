@@ -82,8 +82,27 @@ const FRIENDLY_BY_STATUS: Record<number, string> = {
   503: FRIENDLY_BY_CODE.service_unavailable!,
 };
 
+const PLAN_LIMIT_NOUNS: Record<string, [string, string]> = {
+  store: ["loja", "lojas"],
+  "team member": ["membro da equipe", "membros da equipe"],
+  "whatsapp number": ["número de WhatsApp", "números de WhatsApp"],
+  "ai agent": ["agente de IA", "agentes de IA"],
+  "ai design run": ["geração de design com IA", "gerações de design com IA"],
+};
+
+/** The API's plan-limit message ("the Pro plan allows 2 WhatsApp numbers: upgrade to connect more") in pt-BR. */
+function planLimitMessage(plan: string, limit: number, resource: string, monthly: boolean): string {
+  const [one, many] = PLAN_LIMIT_NOUNS[resource] ?? ["item", "itens"];
+  const allowed = `O plano ${plan} permite ${limit} ${limit === 1 ? one : many}${monthly ? " por mês" : ""}.`;
+  return monthly ? `${allowed} Faça upgrade ou aguarde o próximo mês.` : `${allowed} Faça upgrade para ter mais.`;
+}
+
 /** Specific API messages (English) with a better pt-BR explanation. First match wins. */
 const KNOWN_MESSAGES: Array<[RegExp, (match: RegExpExecArray) => string]> = [
+  [
+    /the (.+?) plan allows (\d+) (store|team member|WhatsApp number|AI agent|AI design run)s?( per month)?: upgrade/i,
+    (m) => planLimitMessage(m[1]!, Number(m[2]), m[3]!.toLowerCase(), Boolean(m[4])),
+  ],
   [/a carrier is required before marking a shipment as posted/i, () => "Informe a transportadora antes de marcar o envio como postado."],
   [/cannot move shipment from (\w+) to (\w+)/i, () => "Essa mudança de status do envio não é permitida."],
   [/shipment is (delivered|cancelled) and can no longer be changed/i, () => "Envios entregues ou cancelados não podem mais ser alterados."],

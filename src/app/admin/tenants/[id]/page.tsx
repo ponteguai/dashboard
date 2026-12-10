@@ -13,6 +13,7 @@ import { UsageMeter } from "@/components/billing/usage-meter";
 import { admin } from "@/lib/api/admin";
 import { isApiError } from "@/lib/api/errors";
 import { aiJobStatusLabel, gmvBars, tenantStatusMeta } from "@/lib/domain/admin";
+import { PLAN_RESOURCES } from "@/lib/domain/billing";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { statusMeta } from "@/lib/domain/status";
 import { PAYMENTS_MODE_META, testOrdersLabel } from "@/lib/domain/test-mode";
@@ -78,8 +79,15 @@ export default async function AdminTenantPage({ params }: { params: Promise<{ id
             <CardTitle>Uso versus limites</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <UsageMeter label="Lojas" used={usage.stores.used} limit={usage.stores.limit} />
-            <UsageMeter label="Membros e convites" used={usage.members.used} limit={usage.members.limit} />
+            {PLAN_RESOURCES.map((resource) => (
+              <UsageMeter
+                key={resource.usageKey}
+                label={resource.usageKey === "members" ? "Membros e convites" : resource.label}
+                used={usage[resource.usageKey].used}
+                limit={usage[resource.usageKey].limit}
+                hint={resource.monthly ? "Contagem do mês corrente." : undefined}
+              />
+            ))}
           </CardContent>
         </Card>
 

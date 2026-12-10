@@ -218,7 +218,8 @@ export const invitationSchema = z.object({
 
 export const createdInvitationSchema = invitationSchema.extend({ token: z.string().min(20) });
 
-const planLimits = z.object({ stores: z.number().int().nullable(), members: z.number().int().nullable() });
+const planLimit = z.number().int().nullable();
+const planLimits = z.object({ stores: planLimit, members: planLimit, channels: planLimit, agents: planLimit, aiRepliesPerMonth: planLimit, designRunsPerMonth: planLimit });
 export const planSchema = z.object({
   key: z.string(),
   name: z.string(),
@@ -241,7 +242,15 @@ export const billingOverviewSchema = z.object({
       cancelAtPeriodEnd: z.boolean(),
     })
     .nullable(),
-  usage: z.object({ stores: z.number().int().min(0), members: z.number().int().min(0) }),
+  usage: z.object({
+    stores: z.number().int().min(0),
+    members: z.number().int().min(0),
+    channels: z.number().int().min(0),
+    agents: z.number().int().min(0),
+    aiReplies: z.number().int().min(0),
+    designRuns: z.number().int().min(0),
+  }),
+  monthlyPeriod: z.object({ start: iso, end: iso }),
   upcomingFee: z
     .object({ periodStart: iso, revenueCents: cents, feeBps: z.number().int(), estimatedFeeCents: cents, renewsAt: iso.nullable() })
     .nullable(),
@@ -480,6 +489,8 @@ export const adminTenantRowSchema = z.object({
   lastActivityAt: iso.nullable(),
 });
 
+const tenantUsage = z.object({ used: z.number().int().min(0), limit: z.number().int().nullable() });
+
 export const adminTenantDetailSchema = z.object({
   tenant: z.object({
     id: uuid,
@@ -506,8 +517,12 @@ export const adminTenantDetailSchema = z.object({
   subscription: z.object({ status: z.string(), planKey: nullableString, currentPeriodEnd: iso.nullable(), cancelAtPeriodEnd: z.boolean() }).nullable(),
   plan: z.object({ key: z.string(), name: z.string() }),
   usage: z.object({
-    stores: z.object({ used: z.number().int().min(0), limit: z.number().int().nullable() }),
-    members: z.object({ used: z.number().int().min(0), limit: z.number().int().nullable() }),
+    stores: tenantUsage,
+    members: tenantUsage,
+    channels: tenantUsage,
+    agents: tenantUsage,
+    aiReplies: tenantUsage,
+    designRuns: tenantUsage,
   }),
   gmvByMonth: z.array(z.object({ month: z.string(), gmvCents: z.number().int(), orders: z.number().int().min(0) })),
   testOrders: z.number().int().min(0),

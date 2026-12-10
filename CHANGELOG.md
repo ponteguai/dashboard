@@ -8,6 +8,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Added
 
+- **Limites de plano ampliados** (contrato da API: `limits` com `stores`, `members`, `channels`, `agents`, `aiRepliesPerMonth` e
+  `designRunsPerMonth`, sempre as seis chaves, `null` = ilimitado; `usage` com `channels`, `agents`, `aiReplies` e `designRuns`; `monthlyPeriod`).
+  `/settings/billing` mostra o uso de cada dimensão (com a data de renovação dos contadores mensais e aviso/upgrade ao atingir o limite) e os
+  seis limites nos cards dos planos; o detalhe da empresa no admin mostra as seis linhas de uso. As mensagens `plan_limit_reached` da API (canal,
+  agente, geração de design etc.) agora aparecem em pt-BR com o nome do plano e o número permitido, com o link de upgrade. O painel não tem
+  tela para criar/editar planos (isso é feito pela API de admin), então não há formulário a ajustar.
+
 - **Automação de releases**: `release-pr.yml` abre/atualiza o PR `dev` → `main` a partir da entrada do topo deste arquivo, `release.yml` cria a tag `vX.Y.Z` e a release no GitHub quando o `package.json` muda na `main`, e `scripts/check-release.mjs` (também o job "Version & CHANGELOG" do CI em PRs para `main`) falha se `package.json`, a entrada do topo e as tags divergirem. `.github/copilot-instructions.md` documenta as convenções.
 - **Testes end-to-end do painel em `e2e/`** (Playwright): rodam contra a API real do repositório `ponteguai-api` (`pnpm e2e:backend:up`, `pnpm e2e`); precisam de uma instância de desenvolvimento do Clerk e, sem ela, são ignorados. Substituem o repositório `ponteguai-e2e`.
 - **Modo de teste da loja** (contrato da API: `mode` nas credenciais, `paymentsMode` nas lojas, `isTest` nos pedidos, `?test=all|exclude|only`,

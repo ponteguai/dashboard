@@ -154,6 +154,9 @@ describe("UsageMeter", () => {
     const unlimited = html(<UsageMeter label="Membros da equipe" used={4} limit={null} />);
     expect(unlimited).toContain("4 de Ilimitado");
     expect(unlimited).not.toContain("Limite atingido");
+    const monthly = html(<UsageMeter label="Respostas da IA no mês" used={50} limit={50} fullText="Limite do mês atingido." upgradeHref="#planos" />);
+    expect(monthly).toContain("Limite do mês atingido.");
+    expect(monthly).toContain('href="#planos"');
   });
 });
 

@@ -8,7 +8,9 @@ import {
   formatLimit,
   hasActiveSubscription,
   isSafeRedirectUrl,
+  monthlyResetText,
   parseCheckoutReturn,
+  PLAN_RESOURCES,
   totalFees,
   usageOf,
 } from "./billing";
@@ -60,6 +62,18 @@ describe("usageOf", () => {
   it("caps over-limit usage at 100% (downgrades keep existing data) and handles a zero limit", () => {
     expect(usageOf(7, 5)).toMatchObject({ percent: 100, level: "full" });
     expect(usageOf(0, 0)).toMatchObject({ percent: 100, level: "full" });
+  });
+});
+
+describe("plan resources", () => {
+  it("lists the six limited dimensions, two of them monthly", () => {
+    expect(PLAN_RESOURCES.map((resource) => resource.limitKey)).toEqual(["stores", "members", "channels", "agents", "aiRepliesPerMonth", "designRunsPerMonth"]);
+    expect(PLAN_RESOURCES.filter((resource) => resource.monthly).map((resource) => resource.usageKey)).toEqual(["aiReplies", "designRuns"]);
+  });
+
+  it("says when the monthly counters renew (period end is the 1st at 00:00 in Brazil)", () => {
+    expect(monthlyResetText("2027-01-01T03:00:00.000Z")).toBe("Renova em 01/01/2027.");
+    expect(monthlyResetText(null)).toBeUndefined();
   });
 });
 
