@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pencil, Plus, QrCode, Trash2 } from "lucide-react";
 import { createChannelAction, deleteChannelAction, updateChannelAction, type PairingData } from "@/app/(dashboard)/channels/actions";
 import { FormError } from "@/components/forms/form-error";
+import { usePendingReport } from "@/components/forms/use-pending-report";
 import { PairingDialog } from "@/components/whatsapp/pairing-dialog";
 import { Alert } from "@/components/ui/alert";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -48,11 +49,22 @@ function AgentSelect({ id, agents, defaultValue, error }: { id: string; agents: 
   );
 }
 
-function CreateChannelForm({ stores, agents, onCreated }: { stores: StoreOption[]; agents: AgentOption[]; onCreated: (channel: Channel, pairing: PairingData) => void }) {
+function CreateChannelForm({
+  stores,
+  agents,
+  onCreated,
+  onPendingChange,
+}: {
+  stores: StoreOption[];
+  agents: AgentOption[];
+  onCreated: (channel: Channel, pairing: PairingData) => void;
+  onPendingChange: (pending: boolean) => void;
+}) {
   const [integration, setIntegration] = useState<ChannelIntegration>("baileys");
   const action = useFormAction(createChannelAction, {
     onSuccess: (result) => onCreated(result.channel, { qrSrc: result.qrSrc, pairingCode: result.pairingCode }),
   });
+  usePendingReport(action.pending, onPendingChange);
   const form = useClientValidation(action, validateWith(createChannelSchema));
   const error = form.fieldError;
 
@@ -103,8 +115,9 @@ function CreateChannelForm({ stores, agents, onCreated }: { stores: StoreOption[
   );
 }
 
-function EditChannelForm({ channel, agents, onDone }: { channel: Channel; agents: AgentOption[]; onDone: () => void }) {
+function EditChannelForm({ channel, agents, onDone, onPendingChange }: { channel: Channel; agents: AgentOption[]; onDone: () => void; onPendingChange: (pending: boolean) => void }) {
   const action = useFormAction(updateChannelAction, { successMessage: "Canal atualizado.", onSuccess: onDone });
+  usePendingReport(action.pending, onPendingChange);
   const form = useClientValidation(action, validateWith(updateChannelSchema));
   const error = form.fieldError;
   return (
@@ -138,6 +151,7 @@ export function ChannelsManager({ channels, stores, agents, canManage }: Channel
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Channel | null>(null);
   const [deleting, setDeleting] = useState<Channel | null>(null);
+  const [formPending, setFormPending] = useState(false);
   const [pairing, setPairing] = useState<{ channel: Channel; initial: PairingData | null } | null>(null);
 
   const storeName = (id: string) => stores.find((store) => store.id === id)?.name ?? "Loja removida";
@@ -210,13 +224,14 @@ export function ChannelsManager({ channels, stores, agents, canManage }: Channel
         </ul>
       )}
 
-      <Dialog open={creating} onOpenChange={setCreating}>
+      <Dialog open={creating} onOpenChange={(open) => !formPending && setCreating(open)}>
         <DialogContent>
           <DialogHeader title="Novo canal de WhatsApp" description="Depois de criar, escaneie o QR code com o número que o agente vai usar." />
           {creating ? (
             <CreateChannelForm
               stores={stores}
               agents={agents}
+              onPendingChange={setFormPending}
               onCreated={(channel, initial) => {
                 setCreating(false);
                 setPairing({ channel, initial: channel.integration === "baileys" ? initial : null });
@@ -226,10 +241,10 @@ export function ChannelsManager({ channels, stores, agents, canManage }: Channel
         </DialogContent>
       </Dialog>
 
-      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+      <Dialog open={editing !== null} onOpenChange={(open) => !open && !formPending && setEditing(null)}>
         <DialogContent>
           <DialogHeader title="Editar canal" />
-          {editing ? <EditChannelForm key={editing.id} channel={editing} agents={agents} onDone={() => setEditing(null)} /> : null}
+          {editing ? <EditChannelForm key={editing.id} channel={editing} agents={agents} onPendingChange={setFormPending} onDone={() => setEditing(null)} /> : null}
         </DialogContent>
       </Dialog>
 

@@ -8,6 +8,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Changed
 
+- **Casos que faltavam na revisão de formulários**: o formulário de produto segura o botão enquanto uma imagem está sendo enviada (também no Enter); os diálogos de criar/editar canal e de editar pedido não fecham com Esc, clique fora ou X enquanto o envio roda (`usePendingReport`); os filtros de Atividade e Auditoria (`FilterForm`) validam ID de empresa/entidade e o período antes de navegar e explicam o erro, em vez de o servidor descartar o filtro em silêncio.
+- **Testes de componente**: `jsdom` e `@testing-library/react` entram como dependências de desenvolvimento; `src/components/forms/interactions.test.tsx` cobre validação antes do envio, botão ocupado, bloqueio do diálogo e os filtros.
+
 - **Layout fixo**: o menu lateral e a barra superior do painel e da administração não rolam mais com a página; só a área de conteúdo rola (`h-dvh` no shell, contêiner de rolagem em volta do `<main>`). A pré-visualização fixa do editor de design usa `top-4`, já que a barra deixou de sobrepor o conteúdo.
 
 - **Formulários e ações**: todo formulário valida no navegador, antes de enviar, com os mesmos schemas zod das Server Actions (mensagens em

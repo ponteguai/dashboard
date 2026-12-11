@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { FormError } from "@/components/forms/form-error";
 import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,9 +31,11 @@ export function ProductForm({ product, readOnly = false, uploadStoreId, uploads 
   const action = useFormAction(editing ? updateProductAction : createProductAction, { successMessage: editing ? "Produto salvo." : undefined });
   const form = useClientValidation(action, editing ? validateUpdate : validateCreate);
   const error = form.fieldError;
+  const [uploading, setUploading] = useState(false);
 
   return (
-    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate>
+    // A submit while a photo is still uploading would save the product without it
+    <form onSubmit={(event) => (uploading ? event.preventDefault() : form.onSubmit(event))} onChange={form.onChange} noValidate>
       <fieldset disabled={readOnly || action.pending} className="min-w-0">
         <Card>
           <CardHeader>
@@ -59,7 +62,7 @@ export function ProductForm({ product, readOnly = false, uploadStoreId, uploads 
                 <MoneyInput {...fieldAria("wholesalePrice", { hint: true, error: error("wholesalePriceCents") })} name="wholesalePriceCents" defaultCents={product?.wholesalePriceCents} />
               </FormField>
             </div>
-            <ProductImages defaultUrls={product?.imageUrls} error={error("imageUrls")} storeId={uploadStoreId} uploads={uploads} />
+            <ProductImages defaultUrls={product?.imageUrls} error={error("imageUrls")} storeId={uploadStoreId} uploads={uploads} onBusyChange={setUploading} />
             {editing ? (
               <label className="flex items-start gap-3 rounded-lg border border-border p-3">
                 <Checkbox name="active" defaultChecked={product?.active} className="mt-0.5" />
@@ -73,8 +76,8 @@ export function ProductForm({ product, readOnly = false, uploadStoreId, uploads 
           </CardContent>
           {!readOnly ? (
             <CardFooter>
-              <SubmitButton pending={action.pending} pendingLabel="Salvando…">
-                {editing ? "Salvar alterações" : "Criar produto"}
+              <SubmitButton pending={action.pending} pendingLabel="Salvando…" disabled={uploading}>
+                {uploading ? "Enviando imagens…" : editing ? "Salvar alterações" : "Criar produto"}
               </SubmitButton>
             </CardFooter>
           ) : null}
