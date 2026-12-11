@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { ShippingAddress } from "@/lib/api/types";
-import { addressLabelText, addressOneLine, cepDigits, cityLine, formatCep, isValidCep, isValidUf, maskCep, streetLine } from "./address";
+import {
+  addressLabelText,
+  addressOneLine,
+  cepAutofill,
+  cepDigits,
+  cepStatusMessage,
+  cityLine,
+  formatCep,
+  isValidCep,
+  isValidUf,
+  maskCep,
+  streetLine,
+  type CepAutofillField,
+} from "./address";
 
 const address: ShippingAddress = {
   recipientName: "Maria da Silva",
@@ -59,5 +72,39 @@ describe("address text", () => {
 
   it("summarizes on one line", () => {
     expect(addressOneLine({ ...address, complement: null })).toBe("Avenida Paulista, 1578, Bela Vista, São Paulo - SP, 01310-100");
+  });
+});
+
+describe("cepAutofill", () => {
+  const paulista = { street: "Avenida Paulista", neighborhood: "Bela Vista", city: "São Paulo", state: "SP" };
+  const none = new Set<CepAutofillField>();
+
+  it("fills every untouched field from the CEP", () => {
+    expect(cepAutofill({ street: "", neighborhood: "", city: "", state: "" }, none, paulista)).toEqual(paulista);
+  });
+
+  it("replaces values left by a previous CEP and clears the ones a city-wide CEP does not have", () => {
+    const next = cepAutofill(paulista, none, { street: null, neighborhood: null, city: "Foz do Iguaçu", state: "pr" });
+    expect(next).toEqual({ street: "", neighborhood: "", city: "Foz do Iguaçu", state: "PR" });
+  });
+
+  it("never touches what the person typed, but fills a typed field they blanked", () => {
+    const typed = new Set<CepAutofillField>(["neighborhood", "city"]);
+    const next = cepAutofill({ street: "Rua Velha", neighborhood: "Meu Bairro", city: "", state: "SP" }, typed, { street: null, neighborhood: null, city: "Curitiba", state: "PR" });
+    expect(next).toEqual({ street: "", neighborhood: "Meu Bairro", city: "Curitiba", state: "PR" });
+  });
+
+  it("clears an untouched UF when the API answers one that is not Brazilian and caps lengths", () => {
+    const next = cepAutofill(paulista, none, { street: "R".repeat(200), neighborhood: " Centro ", city: "Cidade", state: "XX" });
+    expect(next).toEqual({ street: "R".repeat(160), neighborhood: "Centro", city: "Cidade", state: "" });
+  });
+
+  it("has a pt-BR status line for each lookup state", () => {
+    expect(cepStatusMessage("loading")).toBe("Buscando CEP…");
+    expect(cepStatusMessage("not_found")).toBe("CEP não encontrado: preencha o endereço.");
+    expect(cepStatusMessage("unavailable")).toMatch(/preencha o endereço/);
+    expect(cepStatusMessage("found")).toMatch(/preenchido/);
+    expect(cepStatusMessage("idle")).toBe("");
+    expect(cepStatusMessage("invalid")).toBe("");
   });
 });

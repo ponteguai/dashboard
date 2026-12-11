@@ -22,6 +22,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Added
 
+- **Busca de CEP nos formulários de endereço** (contrato da API: `GET /v1/public/postal-codes/{postalCode}`,
+  `lookupPostalCode`): em novo pedido e no diálogo de edição do endereço do pedido, ao digitar os 8 dígitos do CEP
+  o painel consulta a API pelo servidor (só usuários logados) e preenche rua, bairro, cidade e UF, sem sobrescrever o que
+  foi digitado; ao trocar de CEP, valores preenchidos pelo CEP anterior são trocados ou limpos. O foco vai para o número.
+  Mensagens acessíveis "Buscando CEP…" e "CEP não encontrado: preencha o endereço."; se o serviço estiver fora do ar, o
+  endereço continua sendo digitado normalmente.
 - **SKU opcional ao criar produto**: deixado em branco, o campo não é enviado e a API gera um código a partir do nome
   (ex.: `DIOR-SAUVAGE-EAU-7K3F`), exibido na página do produto após salvar. Na edição o SKU continua obrigatório.
 - **Marca e tags de produto** (contrato da API: `brand` e `tags` no produto, filtros `brand`/`tag` em `GET /v1/products`,

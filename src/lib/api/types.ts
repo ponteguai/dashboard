@@ -70,6 +70,18 @@ export interface ShippingAddress {
   state: string;
 }
 
+/** `GET /v1/public/postal-codes/{postalCode}` (operationId `lookupPostalCode`). */
+export interface PostalCodeAddress {
+  /** `00000-000`. */
+  postalCode: string;
+  /** Null when the CEP covers a whole city. */
+  street: string | null;
+  neighborhood: string | null;
+  city: string;
+  /** UF, 2 uppercase letters. */
+  state: string;
+}
+
 export interface Order {
   id: string;
   tenantId: string;

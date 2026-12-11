@@ -8,6 +8,7 @@ export { agents, channels, conversations, orderRequests } from "./assistant";
 export { billing } from "./billing";
 export { customers } from "./customers";
 export { orders } from "./orders";
+export { postalCodes } from "./postal-codes";
 export { products } from "./products";
 export { stores } from "./stores";
 export { team } from "./team";
