@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { History, Search } from "lucide-react";
 import { AuditList } from "@/components/audit/audit-list";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { FilterSubmitButton } from "@/components/layout/filter-submit-button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/input";
@@ -35,7 +36,7 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
             <label htmlFor="tenantId" className="mb-1 block text-xs font-medium text-muted-foreground">
               Empresa (ID)
             </label>
-            <Input id="tenantId" name="tenantId" defaultValue={tenantId} maxLength={36} placeholder="ID da empresa" />
+            <Input id="tenantId" name="tenantId" defaultValue={tenantId} maxLength={36} pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" title="Informe o ID completo da empresa (formato UUID)." placeholder="ID da empresa" />
           </div>
           <div>
             <label htmlFor="action" className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -83,10 +84,10 @@ export default async function AdminAuditPage({ searchParams }: { searchParams: P
             <Input id="to" name="to" type="date" defaultValue={form.to} />
           </div>
           <div className="flex items-end gap-2 sm:col-span-2">
-            <Button type="submit" variant="secondary">
+            <FilterSubmitButton variant="secondary">
               <Search aria-hidden="true" />
               Filtrar
-            </Button>
+            </FilterSubmitButton>
             {filtered ? (
               <Link href="/admin/audit" className={buttonVariants({ variant: "ghost" })}>
                 Limpar

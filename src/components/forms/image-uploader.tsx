@@ -38,6 +38,8 @@ export interface ImageUploaderProps {
   /** Show move-left/right buttons (ordered lists such as product photos). */
   reorderable?: boolean;
   disabled?: boolean;
+  /** Reports when uploads start/finish, so a surrounding form can hold its submit button meanwhile. */
+  onBusyChange?: (busy: boolean) => void;
 }
 
 let sequence = 0;
@@ -65,7 +67,7 @@ function Thumb({ url, className }: { url: string; className?: string }) {
  * (the Clerk token stays on the server), then the browser PUTs the bytes straight to the storage with exactly the headers
  * of the ticket, reporting progress through XHR. The resulting public URL is added to `value`.
  */
-export function ImageUploader({ storeId, purpose, value, onChange, max, config, label, reorderable = false, disabled = false }: ImageUploaderProps) {
+export function ImageUploader({ storeId, purpose, value, onChange, max, config, label, reorderable = false, disabled = false, onBusyChange }: ImageUploaderProps) {
   const inputId = useId();
   const hintId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -110,7 +112,12 @@ export function ImageUploader({ storeId, purpose, value, onChange, max, config, 
       }
     };
 
-    const ticketResult = await requestUploadTicketAction({ storeId, contentType, sizeBytes: file.size, purpose });
+    let ticketResult: Awaited<ReturnType<typeof requestUploadTicketAction>>;
+    try {
+      ticketResult = await requestUploadTicketAction({ storeId, contentType, sizeBytes: file.size, purpose });
+    } catch {
+      return finish("Não foi possível preparar o envio. Verifique sua conexão e tente novamente.");
+    }
     if (controller.signal.aborted) return finish(null);
     if (!ticketResult.ok) return finish(ticketResult.error);
     const { ticket } = ticketResult;
@@ -133,7 +140,7 @@ export function ImageUploader({ storeId, purpose, value, onChange, max, config, 
   }
 
   function handleFiles(files: File[]) {
-    if (unavailable || files.length === 0) return;
+    if (unavailable || locked || files.length === 0) return;
     const plan = planFiles(files, freeSlots, learnedMax ?? API_MAX_UPLOAD_BYTES);
     setProblems(plan.rejected);
     for (const { file, contentType } of plan.accepted) void startUpload(file, contentType);
@@ -147,6 +154,12 @@ export function ImageUploader({ storeId, purpose, value, onChange, max, config, 
   }
 
   const busy = hasActiveUploads(queue);
+  // A single-image control (the logo) takes one upload at a time: a second one would replace the first mid-flight
+  const locked = single && busy;
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
 
   return (
     <div className="space-y-3" role="group" aria-label={label} aria-busy={busy || undefined}>
@@ -255,13 +268,13 @@ export function ImageUploader({ storeId, purpose, value, onChange, max, config, 
             className="sr-only"
             tabIndex={-1}
             aria-describedby={hintId}
-            disabled={disabled || freeSlots === 0}
+            disabled={disabled || freeSlots === 0 || locked}
             onChange={(event) => {
               handleFiles(Array.from(event.target.files ?? []));
               event.target.value = "";
             }}
           />
-          <Button type="button" variant="outline" size="sm" disabled={disabled || freeSlots === 0} aria-describedby={hintId} onClick={() => fileInput.current?.click()}>
+          <Button type="button" variant="outline" size="sm" disabled={disabled || freeSlots === 0 || locked} aria-describedby={hintId} onClick={() => fileInput.current?.click()}>
             {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : <UploadCloud aria-hidden="true" />}
             {single ? "Escolher imagem" : "Escolher imagens"}
           </Button>

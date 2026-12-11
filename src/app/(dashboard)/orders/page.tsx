@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PackageSearch, Plus, Search } from "lucide-react";
+import { PackageSearch, Plus } from "lucide-react";
+import { SearchForm } from "@/components/forms/search-form";
 import { OrdersTable } from "@/components/orders/orders-table";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/input";
@@ -55,7 +56,20 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       />
 
       <Card>
-        <form method="get" action="/orders" role="search" aria-label="Filtrar pedidos" className="grid gap-3 border-b border-border p-4 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_12rem_12rem_auto]">
+        <SearchForm
+          action="/orders"
+          label="Filtrar pedidos"
+          submitLabel="Filtrar"
+          pendingLabel="Filtrando…"
+          className="grid gap-3 border-b border-border p-4 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_12rem_12rem_auto]"
+          extra={
+            filtered ? (
+              <Link href="/orders" className={buttonVariants({ variant: "ghost" })}>
+                Limpar
+              </Link>
+            ) : null
+          }
+        >
           {customerId ? <input type="hidden" name="customerId" value={customerId} /> : null}
           <div>
             <label htmlFor="q" className="sr-only">
@@ -101,18 +115,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               ))}
             </Select>
           </div>
-          <div className="flex gap-2">
-            <Button type="submit" variant="secondary">
-              <Search aria-hidden="true" />
-              Filtrar
-            </Button>
-            {filtered ? (
-              <Link href="/orders" className={buttonVariants({ variant: "ghost" })}>
-                Limpar
-              </Link>
-            ) : null}
-          </div>
-        </form>
+        </SearchForm>
 
         <OrdersTable
           orders={visible}

@@ -6,6 +6,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [0.1.0] - 2026-12-09
 
+### Changed
+
+- **Formulários e ações**: todo formulário valida no navegador, antes de enviar, com os mesmos schemas zod das Server Actions (mensagens em
+  português por campo, foco no primeiro campo inválido, `aria-invalid`/`aria-describedby`); o hook é `useClientValidation` /
+  `validateWith` (`components/forms/use-client-validation.ts`). Toda ação mostra carregamento (botão desabilitado com spinner, sem envio
+  duplo, também em Enter e atalhos), inclusive filtros GET das listas (`SearchForm`, `FilterSubmitButton`), navegação por clique
+  (`LinkPending` na barra lateral, abas e paginação), upload de imagens, geração e aplicação de designs, cópia e tentativas após erro.
+  Confirmações usam o `ConfirmDialog` (agora com spinner), nunca `window.alert/confirm/prompt`; cancelar um envio também pede confirmação.
+
 ### Added
 
 - **Limites de plano ampliados** (contrato da API: `limits` com `stores`, `members`, `channels`, `agents`, `aiRepliesPerMonth` e

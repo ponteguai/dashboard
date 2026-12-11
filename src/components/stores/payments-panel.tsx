@@ -3,6 +3,7 @@
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { savePaymentCredentialsAction } from "@/app/(dashboard)/stores/actions";
 import { FormError } from "@/components/forms/form-error";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +15,7 @@ import { useFormAction } from "@/hooks/use-form-action";
 import type { CredentialStatus } from "@/lib/api/types";
 import { credentialModeBadge, KEY_PREFIX_RULE, TEST_MODE_EXPLANATION } from "@/lib/domain/test-mode";
 import { formatDateTime } from "@/lib/format/date";
+import { paymentCredentialsSchema } from "@/lib/schemas/stores";
 
 function CopyRow({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
   return (
@@ -34,11 +36,14 @@ function CopyRow({ label, value, secret }: { label: string; value: string; secre
   );
 }
 
+const validate = validateWith(paymentCredentialsSchema);
+
 /** Pagar.me credentials of one store. The secret key is write-only; the webhook password is shown once after saving. */
 export function PaymentsPanel({ storeId, status, canManage }: { storeId: string; status: CredentialStatus | null; canManage: boolean }) {
-  const form = useFormAction(savePaymentCredentialsAction, { successMessage: "Credenciais salvas.", resetOnSuccess: true });
-  const webhook = form.state?.ok ? form.state.webhook : null;
-  const modeNotice = form.state?.ok ? form.state.modeNotice : null;
+  const action = useFormAction(savePaymentCredentialsAction, { successMessage: "Credenciais salvas.", resetOnSuccess: true });
+  const form = useClientValidation(action, validate);
+  const webhook = action.state?.ok ? action.state.webhook : null;
+  const modeNotice = action.state?.ok ? action.state.modeNotice : null;
   const secretError = form.fieldError("secretKey");
   const publicError = form.fieldError("publicKey");
   const modeBadge = status?.configured ? credentialModeBadge(status.mode) : null;
@@ -130,7 +135,7 @@ export function PaymentsPanel({ storeId, status, canManage }: { storeId: string;
       ) : null}
 
       {canManage ? (
-        <form onSubmit={form.onSubmit} noValidate autoComplete="off">
+        <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate autoComplete="off">
           <Card>
             <CardHeader>
               <CardTitle>{status?.configured ? "Atualizar credenciais" : "Salvar credenciais"}</CardTitle>
@@ -150,7 +155,7 @@ export function PaymentsPanel({ storeId, status, canManage }: { storeId: string;
               <FormError state={form.state} />
             </CardContent>
             <CardFooter>
-              <SubmitButton pending={form.pending} pendingLabel="Salvando…">
+              <SubmitButton pending={action.pending} pendingLabel="Salvando…">
                 <KeyRound aria-hidden="true" />
                 Salvar credenciais
               </SubmitButton>

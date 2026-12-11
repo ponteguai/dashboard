@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { LinkPending } from "@/components/ui/link-pending";
 
 const ITEMS = [
   { href: "/admin", label: "Visão geral" },
@@ -26,9 +27,10 @@ export function AdminNav() {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={cn("whitespace-nowrap rounded-t-md px-3 py-2 text-sm font-medium transition-colors", active ? "bg-background text-foreground" : "text-slate-300 hover:bg-slate-800 hover:text-white")}
+            className={cn("flex items-center gap-2 whitespace-nowrap rounded-t-md px-3 py-2 text-sm font-medium transition-colors", active ? "bg-background text-foreground" : "text-slate-300 hover:bg-slate-800 hover:text-white")}
           >
             {item.label}
+            <LinkPending className="size-3 animate-spin" />
           </Link>
         );
       })}

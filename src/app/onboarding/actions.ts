@@ -1,18 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { account } from "@/lib/api/account";
 import { parseForm } from "@/lib/actions/form";
 import { ok, type ActionResult } from "@/lib/actions/result";
 import { runAction } from "@/lib/actions/run";
 import { setTenantCookie } from "@/lib/auth/tenant-cookie";
-import { requiredText } from "@/lib/schemas/common";
-
-const schema = z.object({ name: requiredText("Nome da empresa", 120, 2) });
+import { createTenantSchema } from "@/lib/schemas/tenant";
 
 export async function createTenantAction(_previous: unknown, formData: FormData): Promise<ActionResult> {
-  const parsed = parseForm(schema, formData);
+  const parsed = parseForm(createTenantSchema, formData);
   if (!parsed.success) return parsed.failure;
 
   return runAction(async () => {

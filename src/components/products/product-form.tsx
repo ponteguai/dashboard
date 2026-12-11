@@ -1,6 +1,7 @@
 "use client";
 
 import { FormError } from "@/components/forms/form-error";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox, Input, Textarea } from "@/components/ui/input";
 import { FormField, fieldAria } from "@/components/ui/form-field";
@@ -10,7 +11,11 @@ import { createProductAction, updateProductAction } from "@/app/(dashboard)/prod
 import { useFormAction } from "@/hooks/use-form-action";
 import type { Product } from "@/lib/api/types";
 import type { UploadsConfig } from "@/lib/domain/uploads";
+import { createProductSchema, updateProductSchema } from "@/lib/schemas/products";
 import { ProductImages } from "./product-images";
+
+const validateCreate = validateWith(createProductSchema);
+const validateUpdate = validateWith(updateProductSchema);
 
 interface ProductFormProps {
   product?: Product;
@@ -22,12 +27,13 @@ interface ProductFormProps {
 
 export function ProductForm({ product, readOnly = false, uploadStoreId, uploads }: ProductFormProps) {
   const editing = Boolean(product);
-  const form = useFormAction(editing ? updateProductAction : createProductAction, { successMessage: editing ? "Produto salvo." : undefined });
+  const action = useFormAction(editing ? updateProductAction : createProductAction, { successMessage: editing ? "Produto salvo." : undefined });
+  const form = useClientValidation(action, editing ? validateUpdate : validateCreate);
   const error = form.fieldError;
 
   return (
-    <form onSubmit={form.onSubmit} noValidate>
-      <fieldset disabled={readOnly || form.pending} className="min-w-0">
+    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate>
+      <fieldset disabled={readOnly || action.pending} className="min-w-0">
         <Card>
           <CardHeader>
             <CardTitle>{editing ? "Dados do produto" : "Novo produto"}</CardTitle>
@@ -47,10 +53,10 @@ export function ProductForm({ product, readOnly = false, uploadStoreId, uploads 
             </FormField>
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Preço de varejo" htmlFor="retailPrice" error={error("retailPriceCents")} required>
-                <MoneyInput id="retailPrice" name="retailPriceCents" defaultCents={product?.retailPriceCents} aria-invalid={error("retailPriceCents") ? true : undefined} />
+                <MoneyInput {...fieldAria("retailPrice", { error: error("retailPriceCents") })} name="retailPriceCents" defaultCents={product?.retailPriceCents} />
               </FormField>
               <FormField label="Preço de atacado (opcional)" htmlFor="wholesalePrice" error={error("wholesalePriceCents")} hint="Aplicado automaticamente a clientes de atacado.">
-                <MoneyInput id="wholesalePrice" name="wholesalePriceCents" defaultCents={product?.wholesalePriceCents} aria-invalid={error("wholesalePriceCents") ? true : undefined} aria-describedby="wholesalePrice-hint" />
+                <MoneyInput {...fieldAria("wholesalePrice", { hint: true, error: error("wholesalePriceCents") })} name="wholesalePriceCents" defaultCents={product?.wholesalePriceCents} />
               </FormField>
             </div>
             <ProductImages defaultUrls={product?.imageUrls} error={error("imageUrls")} storeId={uploadStoreId} uploads={uploads} />
@@ -67,7 +73,7 @@ export function ProductForm({ product, readOnly = false, uploadStoreId, uploads 
           </CardContent>
           {!readOnly ? (
             <CardFooter>
-              <SubmitButton pending={form.pending} pendingLabel="Salvando…">
+              <SubmitButton pending={action.pending} pendingLabel="Salvando…">
                 {editing ? "Salvar alterações" : "Criar produto"}
               </SubmitButton>
             </CardFooter>

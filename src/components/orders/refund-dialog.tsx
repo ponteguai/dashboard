@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
-import { Undo2 } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { Loader2, Undo2 } from "lucide-react";
 import { createRefundAction } from "@/app/(dashboard)/orders/refund-actions";
 import { Alert } from "@/components/ui/alert";
 import { StatusBadge } from "@/components/ui/badge";
@@ -51,6 +51,7 @@ export function RefundDialog({ orderId, reference, remainingCents, isTest = fals
   const [amountError, setAmountError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ refund: Refund; replayed: boolean; message: string } | null>(null);
   const [keyState, setKeyState] = useState<KeyState | null>(null);
+  const inFlight = useRef(false);
 
   const amount = resolveRefundAmount(mode, typedCents, remainingCents);
 
@@ -87,14 +88,23 @@ export function RefundDialog({ orderId, reference, remainingCents, isTest = fals
   }
 
   async function submit(overrides: { manual?: boolean } = {}) {
-    if (!amount.ok) return;
+    if (!amount.ok || inFlight.current) return;
+    inFlight.current = true;
+    try {
+      await send(amount.amountCents, overrides);
+    } finally {
+      inFlight.current = false;
+    }
+  }
+
+  async function send(amountCents: number, overrides: { manual?: boolean }) {
     const useManual = overrides.manual ?? manual;
     const trimmed = note.trim();
-    const state = keyFor(keyState, fingerprintOf({ orderId, amountCents: amount.amountCents, reason, note: trimmed || undefined, manual: useManual }), newIdempotencyKey);
+    const state = keyFor(keyState, fingerprintOf({ orderId, amountCents, reason, note: trimmed || undefined, manual: useManual }), newIdempotencyKey);
     setKeyState(state);
     setSubmitting(true);
     setFailure(null);
-    const result = await createRefundAction({ orderId, idempotencyKey: state.key, amountCents: amount.amountCents, reason, note: trimmed || undefined, manual: useManual }).catch(
+    const result = await createRefundAction({ orderId, idempotencyKey: state.key, amountCents, reason, note: trimmed || undefined, manual: useManual }).catch(
       () => ({ ok: false as const, error: "Não foi possível confirmar o resultado. Pode tentar de novo: a mesma tentativa não reembolsa duas vezes." }),
     );
     setSubmitting(false);
@@ -138,7 +148,16 @@ export function RefundDialog({ orderId, reference, remainingCents, isTest = fals
                 </label>
                 {mode === "partial" ? (
                   <FormField label="Valor a reembolsar" htmlFor={`${ids}-amount`} error={amountError ?? undefined} hint={`No máximo ${formatBRL(remainingCents)}.`}>
-                    <MoneyInput id={`${ids}-amount`} name="amount" onCentsChange={setTypedCents} aria-invalid={amountError ? true : undefined} />
+                    <MoneyInput
+                      id={`${ids}-amount`}
+                      name="amount"
+                      onCentsChange={(cents) => {
+                        setTypedCents(cents);
+                        setAmountError(null);
+                      }}
+                      aria-invalid={amountError ? true : undefined}
+                      aria-describedby={[`${ids}-amount-hint`, amountError ? `${ids}-amount-error` : null].filter(Boolean).join(" ")}
+                    />
                   </FormField>
                 ) : null}
               </fieldset>
@@ -204,7 +223,8 @@ export function RefundDialog({ orderId, reference, remainingCents, isTest = fals
                     <div className="rounded-lg border border-border p-3 text-sm">
                       <p className="font-medium">Registrar um reembolso manual</p>
                       <p className="mt-1 text-muted-foreground">Se você devolveu o dinheiro ao comprador por outro meio (ou vai devolver), registre aqui para manter o pedido correto.</p>
-                      <Button size="sm" variant="outline" className="mt-2" disabled={submitting} onClick={() => void submit({ manual: true })}>
+                      <Button size="sm" variant="outline" className="mt-2" disabled={submitting} aria-busy={submitting} onClick={() => void submit({ manual: true })}>
+                        {submitting ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
                         Registrar reembolso manual de {summary}
                       </Button>
                     </div>
@@ -219,7 +239,8 @@ export function RefundDialog({ orderId, reference, remainingCents, isTest = fals
                 <Button variant="outline" size="sm" disabled={submitting} onClick={() => setStep("form")}>
                   Voltar
                 </Button>
-                <Button size="sm" variant={manual ? "default" : "destructive"} disabled={!understood || submitting} onClick={() => void submit()}>
+                <Button size="sm" variant={manual ? "default" : "destructive"} disabled={!understood || submitting} aria-busy={submitting} onClick={() => void submit()}>
+                  {submitting ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
                   {submitting ? "Enviando…" : failure ? "Tentar de novo" : manual ? "Registrar reembolso" : "Reembolsar"}
                 </Button>
               </div>

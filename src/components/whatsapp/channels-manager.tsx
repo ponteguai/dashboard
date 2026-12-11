@@ -16,9 +16,11 @@ import { Input, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/hooks/use-form-action";
 import { useRunAction } from "@/hooks/use-run-action";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import type { Channel, ChannelIntegration } from "@/lib/api/types";
 import { formatPhone, INTEGRATION_LABEL } from "@/lib/domain/assistant";
 import { formatDateTime } from "@/lib/format/date";
+import { createChannelSchema, updateChannelSchema } from "@/lib/schemas/assistant";
 import { MessageCircle } from "lucide-react";
 
 export interface AgentOption {
@@ -48,13 +50,14 @@ function AgentSelect({ id, agents, defaultValue, error }: { id: string; agents: 
 
 function CreateChannelForm({ stores, agents, onCreated }: { stores: StoreOption[]; agents: AgentOption[]; onCreated: (channel: Channel, pairing: PairingData) => void }) {
   const [integration, setIntegration] = useState<ChannelIntegration>("baileys");
-  const form = useFormAction(createChannelAction, {
+  const action = useFormAction(createChannelAction, {
     onSuccess: (result) => onCreated(result.channel, { qrSrc: result.qrSrc, pairingCode: result.pairingCode }),
   });
+  const form = useClientValidation(action, validateWith(createChannelSchema));
   const error = form.fieldError;
 
   return (
-    <form onSubmit={form.onSubmit} noValidate className="space-y-4">
+    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate className="space-y-4">
       <FormField label="Nome do canal" htmlFor="channel-name" error={error("name")} hint="Só para você identificar, ex.: Atendimento Loja Centro." required>
         <Input {...fieldAria("channel-name", { hint: true, error: error("name") })} name="name" maxLength={100} required autoComplete="off" />
       </FormField>
@@ -90,9 +93,9 @@ function CreateChannelForm({ stores, agents, onCreated }: { stores: StoreOption[
       <FormField label="Agente" htmlFor="channel-agent" error={error("agentId")} hint="Pode ser definido ou trocado depois.">
         <AgentSelect id="channel-agent" agents={agents} error={error("agentId")} />
       </FormField>
-      <FormError state={form.state} />
+      <FormError state={action.state} />
       <div className="flex justify-end">
-        <SubmitButton pending={form.pending} pendingLabel="Criando…">
+        <SubmitButton pending={action.pending} pendingLabel="Criando…">
           Criar canal
         </SubmitButton>
       </div>
@@ -101,10 +104,11 @@ function CreateChannelForm({ stores, agents, onCreated }: { stores: StoreOption[
 }
 
 function EditChannelForm({ channel, agents, onDone }: { channel: Channel; agents: AgentOption[]; onDone: () => void }) {
-  const form = useFormAction(updateChannelAction, { successMessage: "Canal atualizado.", onSuccess: onDone });
+  const action = useFormAction(updateChannelAction, { successMessage: "Canal atualizado.", onSuccess: onDone });
+  const form = useClientValidation(action, validateWith(updateChannelSchema));
   const error = form.fieldError;
   return (
-    <form onSubmit={form.onSubmit} noValidate className="space-y-4">
+    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate className="space-y-4">
       <input type="hidden" name="channelId" value={channel.id} />
       <FormField label="Nome do canal" htmlFor="edit-name" error={error("name")} required>
         <Input {...fieldAria("edit-name", { error: error("name") })} name="name" defaultValue={channel.name} maxLength={100} required autoComplete="off" />
@@ -112,9 +116,9 @@ function EditChannelForm({ channel, agents, onDone }: { channel: Channel; agents
       <FormField label="Agente" htmlFor="edit-agent" error={error("agentId")} hint="Sem agente, as mensagens recebidas ficam para a equipe responder.">
         <AgentSelect id="edit-agent" agents={agents} defaultValue={channel.agentId} error={error("agentId")} />
       </FormField>
-      <FormError state={form.state} />
+      <FormError state={action.state} />
       <div className="flex justify-end">
-        <SubmitButton pending={form.pending} pendingLabel="Salvando…">
+        <SubmitButton pending={action.pending} pendingLabel="Salvando…">
           Salvar
         </SubmitButton>
       </div>

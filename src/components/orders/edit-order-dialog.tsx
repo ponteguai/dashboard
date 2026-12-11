@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { updateOrderAction } from "@/app/(dashboard)/orders/actions";
 import { FormError } from "@/components/forms/form-error";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader } from "@/components/ui/dialog";
 import { FormField, fieldAria } from "@/components/ui/form-field";
@@ -11,14 +12,19 @@ import { Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/hooks/use-form-action";
 import type { ShippingAddress } from "@/lib/api/types";
+import { addressFormSchema } from "@/lib/schemas/address";
+import { updateOrderSchema } from "@/lib/schemas/orders";
 import { AddressSection } from "./address-section";
 
+const validateEdit = validateWith(updateOrderSchema, addressFormSchema);
+
 function EditForm({ orderId, address, notes, customerName, onDone }: { orderId: string; address: ShippingAddress | null; notes: string | null; customerName: string | null; onDone: () => void }) {
-  const form = useFormAction(updateOrderAction, { successMessage: "Pedido atualizado.", onSuccess: onDone });
+  const action = useFormAction(updateOrderAction, { successMessage: "Pedido atualizado.", onSuccess: onDone });
+  const form = useClientValidation(action, validateEdit);
   const notesError = form.fieldError("notes");
 
   return (
-    <form onSubmit={form.onSubmit} noValidate className="space-y-5">
+    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate className="space-y-5">
       <input type="hidden" name="orderId" value={orderId} />
       <AddressSection idPrefix="edit-address" fieldError={form.fieldError} defaultAddress={address} recipientFallback={customerName} />
       <FormField label="Observações" htmlFor="edit-notes" error={notesError} hint="Visível apenas para a equipe. Deixe em branco para apagar.">
@@ -26,10 +32,10 @@ function EditForm({ orderId, address, notes, customerName, onDone }: { orderId: 
       </FormField>
       <FormError state={form.state} />
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onDone}>
+        <Button variant="ghost" disabled={action.pending} onClick={onDone}>
           Cancelar
         </Button>
-        <SubmitButton pending={form.pending} pendingLabel="Salvando…">
+        <SubmitButton pending={action.pending} pendingLabel="Salvando…">
           Salvar
         </SubmitButton>
       </div>

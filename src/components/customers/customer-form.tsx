@@ -2,6 +2,7 @@
 
 import { createCustomerAction, updateCustomerAction } from "@/app/(dashboard)/customers/actions";
 import { FormError } from "@/components/forms/form-error";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormField, fieldAria } from "@/components/ui/form-field";
 import { Input, Select } from "@/components/ui/input";
@@ -9,15 +10,20 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/hooks/use-form-action";
 import type { Customer } from "@/lib/api/types";
 import { CUSTOMER_KIND } from "@/lib/domain/status";
+import { createCustomerSchema, updateCustomerSchema } from "@/lib/schemas/customers";
+
+const validateCreate = validateWith(createCustomerSchema);
+const validateUpdate = validateWith(updateCustomerSchema);
 
 export function CustomerForm({ customer, readOnly = false }: { customer?: Customer; readOnly?: boolean }) {
   const editing = Boolean(customer);
-  const form = useFormAction(editing ? updateCustomerAction : createCustomerAction, { successMessage: editing ? "Cliente salvo." : undefined });
+  const action = useFormAction(editing ? updateCustomerAction : createCustomerAction, { successMessage: editing ? "Cliente salvo." : undefined });
+  const form = useClientValidation(action, editing ? validateUpdate : validateCreate);
   const error = form.fieldError;
 
   return (
-    <form onSubmit={form.onSubmit} noValidate>
-      <fieldset disabled={readOnly || form.pending} className="min-w-0">
+    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate>
+      <fieldset disabled={readOnly || action.pending} className="min-w-0">
         <Card>
           <CardHeader>
             <CardTitle>{editing ? "Dados do cliente" : "Novo cliente"}</CardTitle>
@@ -45,7 +51,7 @@ export function CustomerForm({ customer, readOnly = false }: { customer?: Custom
           </CardContent>
           {!readOnly ? (
             <CardFooter>
-              <SubmitButton pending={form.pending} pendingLabel="Salvando…">
+              <SubmitButton pending={action.pending} pendingLabel="Salvando…">
                 {editing ? "Salvar alterações" : "Criar cliente"}
               </SubmitButton>
             </CardFooter>

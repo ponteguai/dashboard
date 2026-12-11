@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { RefreshCw, Share2 } from "lucide-react";
+import { Loader2, RefreshCw, Share2 } from "lucide-react";
 import { issueShareLinkAction } from "@/app/(dashboard)/orders/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -48,9 +48,9 @@ export function ShareLinkPanel({ orderId }: { orderId: string }) {
         </Alert>
       ) : null}
 
-      <Button size="sm" variant="outline" disabled={pending} onClick={() => (issued ? setConfirmOpen(true) : issue())}>
-        {issued ? <RefreshCw aria-hidden="true" /> : <Share2 aria-hidden="true" />}
-        {issued ? "Gerar novo link" : "Gerar link de acompanhamento"}
+      <Button size="sm" variant="outline" disabled={pending} aria-busy={pending} onClick={() => (issued ? setConfirmOpen(true) : issue())}>
+        {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : issued ? <RefreshCw aria-hidden="true" /> : <Share2 aria-hidden="true" />}
+        {pending && !issued ? "Gerando…" : issued ? "Gerar novo link" : "Gerar link de acompanhamento"}
       </Button>
       <p className="text-xs text-muted-foreground">O cliente acompanha pagamento e envios sem precisar de conta. Cada novo link invalida o anterior.</p>
 

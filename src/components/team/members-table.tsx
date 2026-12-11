@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LogOut, UserMinus } from "lucide-react";
+import { Loader2, LogOut, UserMinus } from "lucide-react";
 import { changeMemberRoleAction, removeMemberAction } from "@/app/(dashboard)/team/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,8 +56,9 @@ function MemberRow({ member, members, actorRole, currentUserId }: { member: Memb
               ))}
             </Select>
             {changed ? (
-              <Button size="sm" disabled={pending} onClick={() => (touchesOwner ? setConfirm("owner") : saveRole())}>
-                Salvar
+              <Button size="sm" disabled={pending} aria-busy={pending} onClick={() => (touchesOwner ? setConfirm("owner") : saveRole())}>
+                {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+                {pending ? "Salvando…" : "Salvar"}
               </Button>
             ) : null}
           </div>
@@ -71,8 +72,8 @@ function MemberRow({ member, members, actorRole, currentUserId }: { member: Memb
       <TableCell className="hidden whitespace-nowrap sm:table-cell">{formatDate(member.createdAt)}</TableCell>
       <TableCell className="text-right">
         {removable ? (
-          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={pending} onClick={() => setConfirm("remove")}>
-            {isSelf ? <LogOut aria-hidden="true" /> : <UserMinus aria-hidden="true" />}
+          <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={pending} aria-busy={pending} onClick={() => setConfirm("remove")}>
+            {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : isSelf ? <LogOut aria-hidden="true" /> : <UserMinus aria-hidden="true" />}
             {isSelf ? "Sair" : "Remover"}
           </Button>
         ) : null}

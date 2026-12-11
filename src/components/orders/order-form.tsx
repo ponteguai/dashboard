@@ -6,6 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { createOrderAction, searchCustomersAction, searchProductsAction, type CustomerOption, type ProductOption } from "@/app/(dashboard)/orders/actions";
 import { AsyncCombobox } from "@/components/forms/async-combobox";
 import { FormError } from "@/components/forms/form-error";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import { Badge } from "@/components/ui/badge";
 import { AddressSection } from "./address-section";
 import { Button } from "@/components/ui/button";
@@ -15,9 +16,12 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/hooks/use-form-action";
+import { fail, type ActionFailure } from "@/lib/actions/result";
 import { CUSTOMER_KIND } from "@/lib/domain/status";
 import { orderTotal, unitPriceFor } from "@/lib/domain/orders";
 import { formatBRL } from "@/lib/format/money";
+import { addressFormSchema } from "@/lib/schemas/address";
+import { createOrderSchema } from "@/lib/schemas/orders";
 import { cn } from "@/lib/utils";
 
 interface CatalogLine {
@@ -38,9 +42,22 @@ interface CustomLine {
 type Line = CatalogLine | CustomLine;
 
 const toQuantity = (value: string) => (/^\d+$/.test(value.trim()) ? Number(value) : 0);
+const MAX_QUANTITY = 1_000_000;
+const validQuantity = (quantity: number) => quantity > 0 && quantity <= MAX_QUANTITY;
+
+const validateOrderFields = validateWith(createOrderSchema, addressFormSchema);
+
+function validateOrderForm(formData: FormData, itemsComplete: boolean): ActionFailure | null {
+  const failure = validateOrderFields(formData);
+  const fieldErrors: Record<string, string> = { ...failure?.fieldErrors };
+  if (!formData.get("storeId")) fieldErrors.storeId = "Loja: escolha uma loja.";
+  if (!formData.get("customerId")) fieldErrors.customerId = "Cliente: escolha um cliente da lista.";
+  if (!itemsComplete) fieldErrors.items = "Complete os itens destacados ou remova-os.";
+  return Object.keys(fieldErrors).length > 0 ? fail("Revise os campos destacados e tente novamente.", { fieldErrors }) : null;
+}
 
 export function OrderForm({ stores, defaultStoreId }: { stores: { id: string; name: string }[]; defaultStoreId?: string }) {
-  const form = useFormAction(createOrderAction);
+  const action = useFormAction(createOrderAction);
   const nextKey = useRef(1);
   const [customer, setCustomer] = useState<CustomerOption | null>(null);
   const [lines, setLines] = useState<Line[]>([{ key: 0, mode: "catalog", product: null, quantity: "1" }]);
@@ -51,18 +68,18 @@ export function OrderForm({ stores, defaultStoreId }: { stores: { id: string; na
   const priced = lines.map((line) => {
     if (line.mode === "catalog") {
       const unit = line.product ? unitPriceFor(line.product, kind) : null;
-      return { line, unit, quantity: toQuantity(line.quantity), valid: Boolean(line.product) && toQuantity(line.quantity) > 0 };
+      return { line, unit, quantity: toQuantity(line.quantity), valid: Boolean(line.product) && validQuantity(toQuantity(line.quantity)) };
     }
     return {
       line,
       unit: line.cents,
       quantity: toQuantity(line.quantity),
-      valid: line.description.trim() !== "" && line.cents !== null && toQuantity(line.quantity) > 0,
+      valid: line.description.trim() !== "" && line.cents !== null && validQuantity(toQuantity(line.quantity)),
     };
   });
 
   const total = orderTotal(priced.filter((entry) => entry.valid).map((entry) => ({ quantity: entry.quantity, unitPriceCents: entry.unit ?? 0 })));
-  const allValid = priced.length > 0 && priced.every((entry) => entry.valid);
+  const allValid = priced.every((entry) => entry.valid);
 
   const itemsPayload = JSON.stringify(
     priced
@@ -71,6 +88,11 @@ export function OrderForm({ stores, defaultStoreId }: { stores: { id: string; na
         line.mode === "catalog" ? { productId: line.product!.id, quantity } : { description: line.description.trim(), unitPriceCents: unit ?? 0, quantity },
       ),
   );
+
+  const form = useClientValidation(action, (formData) => {
+    setShowLineErrors(true);
+    return validateOrderForm(formData, allValid);
+  });
 
   const update = (key: number, patch: Partial<CatalogLine> | Partial<CustomLine>) =>
     setLines((current) => current.map((line) => (line.key === key ? ({ ...line, ...patch } as Line) : line)));
@@ -89,18 +111,8 @@ export function OrderForm({ stores, defaultStoreId }: { stores: { id: string; na
   const notesError = form.fieldError("notes");
 
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        if (!allValid) {
-          event.preventDefault();
-          setShowLineErrors(true);
-          return;
-        }
-        form.onSubmit(event);
-      }}
-      className="space-y-6"
-    >
+    <form noValidate onSubmit={form.onSubmit} onChange={form.onChange} className="space-y-6">
+      <fieldset disabled={action.pending} className="min-w-0 space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>Loja e cliente</CardTitle>
@@ -140,7 +152,10 @@ export function OrderForm({ stores, defaultStoreId }: { stores: { id: string; na
               search={searchCustomersAction}
               getKey={(item) => item.id}
               getLabel={(item) => item.name}
-              onSelect={setCustomer}
+              onSelect={(selected) => {
+                setCustomer(selected);
+                form.clearError("customerId");
+              }}
               invalid={Boolean(customerError)}
               describedBy={customerError ? "customer-error" : "customer-hint"}
               renderOption={(item) => (
@@ -192,7 +207,7 @@ export function OrderForm({ stores, defaultStoreId }: { stores: { id: string; na
                   </div>
                   <div className="grid gap-3 sm:grid-cols-[1fr_6rem_9rem]">
                     {line.mode === "catalog" ? (
-                      <FormField label="Produto" htmlFor={`line-${line.key}-product`}>
+                      <FormField label="Produto" htmlFor={`line-${line.key}-product`} error={showLineErrors && !line.product ? "Produto: escolha um produto da lista." : undefined}>
                         <AsyncCombobox<ProductOption>
                           id={`line-${line.key}-product`}
                           placeholder="Buscar produto por nome ou SKU…"
@@ -200,6 +215,8 @@ export function OrderForm({ stores, defaultStoreId }: { stores: { id: string; na
                           getKey={(item) => item.id}
                           getLabel={(item) => item.name}
                           defaultValue={line.product}
+                          invalid={showLineErrors && !line.product}
+                          describedBy={showLineErrors && !line.product ? `line-${line.key}-product-error` : undefined}
                           onSelect={(product) => update(line.key, { product })}
                           renderOption={(item) => (
                             <span className="flex items-center justify-between gap-2">
@@ -213,16 +230,27 @@ export function OrderForm({ stores, defaultStoreId }: { stores: { id: string; na
                         />
                       </FormField>
                     ) : (
-                      <FormField label="Descrição" htmlFor={`line-${line.key}-description`}>
-                        <Input id={`line-${line.key}-description`} value={line.description} maxLength={300} placeholder="Ex.: Frete extra, produto sob encomenda" onChange={(event) => update(line.key, { description: event.target.value })} />
+                      <FormField label="Descrição" htmlFor={`line-${line.key}-description`} error={showLineErrors && line.description.trim() === "" ? "Descrição do item: campo obrigatório." : undefined}>
+                        <Input
+                          {...fieldAria(`line-${line.key}-description`, { error: showLineErrors && line.description.trim() === "" ? "required" : undefined })}
+                          value={line.description}
+                          maxLength={300}
+                          placeholder="Ex.: Frete extra, produto sob encomenda"
+                          onChange={(event) => update(line.key, { description: event.target.value })}
+                        />
                       </FormField>
                     )}
-                    <FormField label="Qtd." htmlFor={`line-${line.key}-qty`}>
-                      <Input id={`line-${line.key}-qty`} inputMode="numeric" value={line.quantity} onChange={(event) => update(line.key, { quantity: event.target.value })} aria-invalid={showLineErrors && quantity === 0 ? true : undefined} />
+                    <FormField label="Qtd." htmlFor={`line-${line.key}-qty`} error={showLineErrors && !validQuantity(quantity) ? "Quantidade: use um inteiro de 1 a 1.000.000." : undefined}>
+                      <Input
+                        {...fieldAria(`line-${line.key}-qty`, { error: showLineErrors && !validQuantity(quantity) ? "invalid" : undefined })}
+                        inputMode="numeric"
+                        value={line.quantity}
+                        onChange={(event) => update(line.key, { quantity: event.target.value })}
+                      />
                     </FormField>
                     {line.mode === "custom" ? (
-                      <FormField label="Preço unitário" htmlFor={`line-${line.key}-price`}>
-                        <MoneyInput id={`line-${line.key}-price`} name={`line-${line.key}-price`} onCentsChange={(cents) => update(line.key, { cents })} />
+                      <FormField label="Preço unitário" htmlFor={`line-${line.key}-price`} error={showLineErrors && line.cents === null ? "Preço do item: informe um valor válido." : undefined}>
+                        <MoneyInput {...fieldAria(`line-${line.key}-price`, { error: showLineErrors && line.cents === null ? "invalid" : undefined })} name={`line-${line.key}-price`} onCentsChange={(cents) => update(line.key, { cents })} />
                       </FormField>
                     ) : (
                       <div className="space-y-1.5">
@@ -243,7 +271,6 @@ export function OrderForm({ stores, defaultStoreId }: { stores: { id: string; na
                     </span>
                     <span className="text-sm font-medium text-foreground tabular-nums">{valid && unit !== null ? formatBRL(unit * quantity) : null}</span>
                   </div>
-                  {incomplete ? <p role="alert" className="mt-2 text-xs font-medium text-destructive">Complete este item (produto/descrição, preço e quantidade) ou remova-o.</p> : null}
                 </li>
               );
             })}
@@ -281,10 +308,11 @@ export function OrderForm({ stores, defaultStoreId }: { stores: { id: string; na
       <input type="hidden" name="items" value={itemsPayload} />
       <FormError state={form.state} />
       <div className="flex justify-end">
-        <SubmitButton pending={form.pending} pendingLabel="Criando…" disabled={lines.length === 0}>
+        <SubmitButton pending={action.pending} pendingLabel="Criando…" disabled={lines.length === 0}>
           Criar pedido
         </SubmitButton>
       </div>
+      </fieldset>
     </form>
   );
 }

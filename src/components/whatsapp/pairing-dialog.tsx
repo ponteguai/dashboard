@@ -105,7 +105,15 @@ function PairingContent({ channel, initial, onClose }: PairingContentProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 text-sm">
         <span className="text-muted-foreground">Status atual</span>
-        <StatusBadge kind="channel" status={status} />
+        <span className="flex items-center gap-2">
+          {!connected && !timedOut ? (
+            <span role="status" className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Loader2 aria-hidden="true" className="size-3 animate-spin" />
+              Aguardando conexão…
+            </span>
+          ) : null}
+          <StatusBadge kind="channel" status={status} />
+        </span>
       </div>
 
       {connected ? (

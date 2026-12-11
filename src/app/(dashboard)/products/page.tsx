@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ImageOff, PackageSearch, Plus, Search } from "lucide-react";
+import { ImageOff, PackageSearch, Plus } from "lucide-react";
+import { SearchForm } from "@/components/forms/search-form";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -82,7 +83,20 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         }
       />
       <Card>
-        <form method="get" action="/products" role="search" aria-label="Filtrar produtos" className="grid gap-3 border-b border-border p-4 sm:grid-cols-[1fr_12rem_auto]">
+        <SearchForm
+          action="/products"
+          label="Filtrar produtos"
+          submitLabel="Filtrar"
+          pendingLabel="Filtrando…"
+          className="grid gap-3 border-b border-border p-4 sm:grid-cols-[1fr_12rem_auto]"
+          extra={
+            filtered ? (
+              <Link href="/products" className={buttonVariants({ variant: "ghost" })}>
+                Limpar
+              </Link>
+            ) : null
+          }
+        >
           <div>
             <label htmlFor="q" className="sr-only">
               Buscar produto
@@ -99,18 +113,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               <option value="false">Somente inativos</option>
             </Select>
           </div>
-          <div className="flex gap-2">
-            <Button type="submit" variant="secondary">
-              <Search aria-hidden="true" />
-              Filtrar
-            </Button>
-            {filtered ? (
-              <Link href="/products" className={buttonVariants({ variant: "ghost" })}>
-                Limpar
-              </Link>
-            ) : null}
-          </div>
-        </form>
+        </SearchForm>
         <DataTable
           caption="Produtos"
           columns={columns}

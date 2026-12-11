@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Loader2, X } from "lucide-react";
 import { approveOrderRequestAction, rejectOrderRequestAction } from "@/app/(dashboard)/order-requests/actions";
 import { FormError } from "@/components/forms/form-error";
 import { Alert } from "@/components/ui/alert";
@@ -66,6 +66,7 @@ export function ApproveRequestForm({ requestId, items }: { requestId: string; it
                     placeholder="0,00"
                     value={texts[index]}
                     aria-invalid={invalid ? true : undefined}
+                    aria-describedby={invalid ? `price-error-${requestId}` : undefined}
                     className="pl-9 text-right tabular-nums"
                     onChange={(event) => setTexts((current) => current.map((entry, position) => (position === index ? event.target.value : entry)))}
                   />
@@ -75,7 +76,7 @@ export function ApproveRequestForm({ requestId, items }: { requestId: string; it
           })}
         </ul>
         {showErrors && !parsed.ok ? (
-          <p role="alert" className="text-xs font-medium text-destructive">
+          <p id={`price-error-${requestId}`} role="alert" className="text-xs font-medium text-destructive">
             Informe um preço válido para o item {parsed.index + 1}.
           </p>
         ) : null}
@@ -106,8 +107,8 @@ export function RejectRequestButton({ requestId, contact }: { requestId: string;
 
   return (
     <>
-      <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={pending} onClick={() => setOpen(true)}>
-        <X aria-hidden="true" />
+      <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={pending} aria-busy={pending} onClick={() => setOpen(true)}>
+        {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <X aria-hidden="true" />}
         Recusar
       </Button>
       <ConfirmDialog

@@ -47,6 +47,7 @@ export function AsyncCombobox<T>({
   const [options, setOptions] = useState<T[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [active, setActive] = useState(-1);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const sequence = useRef(0);
@@ -64,10 +65,14 @@ export function AsyncCombobox<T>({
           const result = await search(query);
           if (current === sequence.current) {
             setOptions(result);
+            setFailed(false);
             setActive(result.length > 0 ? 0 : -1);
           }
         } catch {
-          if (current === sequence.current) setOptions([]);
+          if (current === sequence.current) {
+            setOptions([]);
+            setFailed(true);
+          }
         } finally {
           if (current === sequence.current) setLoading(false);
         }
@@ -160,7 +165,7 @@ export function AsyncCombobox<T>({
         <ul id={listId} role="listbox" className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-border bg-card py-1 shadow-lg">
           {options.length === 0 && !loading ? (
             <li role="presentation" className="px-3 py-2 text-sm text-muted-foreground">
-              {emptyText}
+              {failed ? "Não foi possível buscar. Tente novamente." : emptyText}
             </li>
           ) : null}
           {options.map((item, index) => (

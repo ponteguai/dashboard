@@ -4,7 +4,8 @@ import { History, Search } from "lucide-react";
 import { AuditList } from "@/components/audit/audit-list";
 import { ExportCsvButton } from "@/components/audit/export-csv-button";
 import { NoPermission } from "@/components/layout/no-permission";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { FilterSubmitButton } from "@/components/layout/filter-submit-button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/input";
@@ -104,7 +105,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             <label htmlFor="entityId" className="mb-1 block text-xs font-medium text-muted-foreground">
               ID do item
             </label>
-            <Input id="entityId" name="entityId" defaultValue={form.entityId} maxLength={80} placeholder="ID completo" />
+            <Input id="entityId" name="entityId" defaultValue={form.entityId} maxLength={80} pattern="[A-Za-z0-9._:\-]{1,80}" title="Use apenas letras, números e . _ : -" placeholder="ID completo" />
           </div>
           <div>
             <label htmlFor="from" className="mb-1 block text-xs font-medium text-muted-foreground">
@@ -119,10 +120,10 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             <Input id="to" name="to" type="date" defaultValue={form.to} />
           </div>
           <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-4">
-            <Button type="submit" variant="secondary">
+            <FilterSubmitButton variant="secondary">
               <Search aria-hidden="true" />
               Filtrar
-            </Button>
+            </FilterSubmitButton>
             {filtered ? (
               <Link href="/activity" className={buttonVariants({ variant: "ghost" })}>
                 Limpar

@@ -36,6 +36,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
         inputMode="decimal"
         autoComplete="off"
         placeholder="0,00"
+        {...props}
         value={text}
         aria-invalid={invalid ? true : props["aria-invalid"]}
         onChange={(event) => {
@@ -48,7 +49,6 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
           onBlur?.(event);
         }}
         className={cn(fieldClasses, "h-10 pl-9 tabular-nums", className)}
-        {...props}
       />
       <input type="hidden" name={name} value={cents === null ? "" : String(cents)} />
       {invalid ? (

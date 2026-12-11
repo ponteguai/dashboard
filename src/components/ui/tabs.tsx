@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { LinkPending } from "./link-pending";
 
 export interface TabItem {
   key: string;
@@ -20,11 +21,12 @@ export function TabNav({ items, active, label }: { items: TabItem[]; active: str
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "-mb-px inline-flex h-10 items-center border-b-2 px-4 text-sm font-medium transition-colors",
+                  "-mb-px inline-flex h-10 items-center gap-2 border-b-2 px-4 text-sm font-medium transition-colors",
                   isActive ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 {item.label}
+                <LinkPending />
               </Link>
             </li>
           );

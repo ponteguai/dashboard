@@ -1,6 +1,7 @@
 "use client";
 
-import { Bot, CheckCheck, UserRound } from "lucide-react";
+import { useState } from "react";
+import { Bot, CheckCheck, Loader2, UserRound } from "lucide-react";
 import { setConversationStatusAction } from "@/app/(dashboard)/conversations/actions";
 import { Button } from "@/components/ui/button";
 import { useRunAction } from "@/hooks/use-run-action";
@@ -16,6 +17,7 @@ const ICONS: Record<ConversationStatus, React.ReactNode> = {
 /** Hand back to the agent, take over, or close. Each button explains itself through its title. */
 export function ConversationActions({ conversationId, status, canWrite }: { conversationId: string; status: ConversationStatus; canWrite: boolean }) {
   const { run, pending } = useRunAction();
+  const [target, setTarget] = useState<ConversationStatus | null>(null);
   if (!canWrite) return null;
 
   return (
@@ -26,10 +28,14 @@ export function ConversationActions({ conversationId, status, canWrite }: { conv
           variant={action.status === "ai" ? "default" : "outline"}
           size="sm"
           disabled={pending}
+          aria-busy={pending && target === action.status}
           title={action.description}
-          onClick={() => run(() => setConversationStatusAction(conversationId, action.status))}
+          onClick={() => {
+            setTarget(action.status);
+            run(() => setConversationStatusAction(conversationId, action.status));
+          }}
         >
-          {ICONS[action.status]}
+          {pending && target === action.status ? <Loader2 aria-hidden="true" className="animate-spin" /> : ICONS[action.status]}
           {action.label}
         </Button>
       ))}

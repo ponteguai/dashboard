@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus, Search, Users } from "lucide-react";
+import { Plus, Users } from "lucide-react";
+import { SearchForm } from "@/components/forms/search-form";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -56,23 +57,27 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
         }
       />
       <Card>
-        <form method="get" action="/customers" role="search" aria-label="Buscar clientes" className="flex gap-2 border-b border-border p-4">
+        <SearchForm
+          action="/customers"
+          label="Buscar clientes"
+          submitLabel="Buscar"
+          pendingLabel="Buscando…"
+          className="flex gap-2 border-b border-border p-4"
+          extra={
+            q ? (
+              <Link href="/customers" className={buttonVariants({ variant: "ghost" })}>
+                Limpar
+              </Link>
+            ) : null
+          }
+        >
           <div className="flex-1">
             <label htmlFor="q" className="sr-only">
               Buscar cliente
             </label>
             <Input id="q" name="q" type="search" defaultValue={q} placeholder="Nome, e-mail ou telefone" maxLength={100} />
           </div>
-          <Button type="submit" variant="secondary">
-            <Search aria-hidden="true" />
-            Buscar
-          </Button>
-          {q ? (
-            <Link href="/customers" className={buttonVariants({ variant: "ghost" })}>
-              Limpar
-            </Link>
-          ) : null}
-        </form>
+        </SearchForm>
         <DataTable
           caption="Clientes"
           columns={columns}

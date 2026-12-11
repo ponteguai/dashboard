@@ -7,6 +7,7 @@ import { UserButton } from "@clerk/nextjs";
 import { Menu, Plus, ShieldCheck, Store, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarNav } from "./sidebar-nav";
+import { LinkPending } from "@/components/ui/link-pending";
 import { TenantSwitcher } from "./tenant-switcher";
 import type { Role, UserTenant } from "@/lib/api/types";
 import type { NavBadges, NavFlags } from "@/lib/nav/items";
@@ -38,6 +39,7 @@ function AdminLink() {
     <Link href="/admin" className="flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800">
       <ShieldCheck aria-hidden="true" className="size-4" />
       Administração da plataforma
+      <LinkPending className="ml-auto size-4 animate-spin" />
     </Link>
   );
 }
@@ -47,6 +49,7 @@ function NewCompanyLink() {
     <Link href="/onboarding" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground">
       <Plus aria-hidden="true" className="size-4" />
       Nova empresa
+      <LinkPending className="ml-auto size-4 animate-spin" />
     </Link>
   );
 }

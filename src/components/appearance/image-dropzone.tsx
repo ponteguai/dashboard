@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ImagePrepareError, prepareFailureMessage, prepareImage } from "@/lib/domain/image-prepare";
 import {
@@ -43,17 +43,24 @@ async function compress(file: File, kept: PreparedImage[]): Promise<PreparedImag
 interface ImageDropzoneProps {
   images: PreparedImage[];
   onChange: (images: PreparedImage[]) => void;
+  /** Reports while the picked files are being compressed (the form should not be submitted meanwhile). */
+  onWorkingChange?: (working: boolean) => void;
   disabled?: boolean;
   error?: string;
 }
 
 /** Drag & drop or file picker for up to 3 reference images, compressed in the browser before upload. */
-export function ImageDropzone({ images, onChange, disabled = false, error }: ImageDropzoneProps) {
+export function ImageDropzone({ images, onChange, onWorkingChange, disabled = false, error }: ImageDropzoneProps) {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const [working, setWorking] = useState(false);
+  const [working, setWorkingState] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
+
+  function setWorking(value: boolean) {
+    setWorkingState(value);
+    onWorkingChange?.(value);
+  }
 
   async function addFiles(fileList: FileList | File[]) {
     const files = Array.from(fileList);
@@ -104,7 +111,7 @@ export function ImageDropzone({ images, onChange, disabled = false, error }: Ima
         onDrop={(event) => {
           event.preventDefault();
           setDragging(false);
-          if (!full) void addFiles(event.dataTransfer.files);
+          if (!full && !working) void addFiles(event.dataTransfer.files);
         }}
         className={cn(
           "flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-dashed border-input px-4 py-6 text-center text-sm transition-colors focus-within:ring-2 focus-within:ring-ring",
@@ -131,7 +138,12 @@ export function ImageDropzone({ images, onChange, disabled = false, error }: Ima
       </label>
 
       <div aria-live="polite" className="min-h-4 text-xs">
-        {working ? <span className="text-muted-foreground">Preparando imagens…</span> : null}
+        {working ? (
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+            Preparando imagens…
+          </span>
+        ) : null}
         {messages.map((message) => (
           <p key={message} role="alert" className="font-medium text-destructive">
             {message}
@@ -157,7 +169,7 @@ export function ImageDropzone({ images, onChange, disabled = false, error }: Ima
                     <span className="block truncate">{image.width} × {image.height}</span>
                     <span className="block truncate">{formatKb(image.originalBytes)} → {formatKb(image.bytes)}</span>
                   </span>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Remover imagem ${index + 1}`} onClick={() => onChange(images.filter((entry) => entry.id !== image.id))}>
+                  <Button variant="ghost" size="icon-sm" disabled={working} aria-label={`Remover imagem ${index + 1}`} onClick={() => onChange(images.filter((entry) => entry.id !== image.id))}>
                     <Trash2 aria-hidden="true" />
                   </Button>
                 </div>

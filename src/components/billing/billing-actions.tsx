@@ -2,11 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CreditCard, ExternalLink, RefreshCw } from "lucide-react";
+import { CreditCard, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { openPortalAction, refreshBillingAction, startCheckoutAction } from "@/app/(dashboard)/settings/billing/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useRunAction } from "@/hooks/use-run-action";
+import { toast } from "@/hooks/use-toast";
 import type { ActionResult } from "@/lib/actions/result";
 import type { CheckoutReturn } from "@/lib/domain/billing";
 
@@ -29,8 +30,8 @@ function useStripeRedirect() {
 export function SubscribeButton({ planKey, planName, variant = "default" }: { planKey: string; planName: string; variant?: "default" | "outline" }) {
   const { go, busy } = useStripeRedirect();
   return (
-    <Button variant={variant} disabled={busy} onClick={() => go(() => startCheckoutAction(planKey))} aria-label={`Assinar o plano ${planName}`}>
-      <CreditCard aria-hidden="true" />
+    <Button variant={variant} disabled={busy} aria-busy={busy} onClick={() => go(() => startCheckoutAction(planKey))} aria-label={`Assinar o plano ${planName}`}>
+      {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : <CreditCard aria-hidden="true" />}
       {busy ? "Redirecionando…" : "Assinar"}
     </Button>
   );
@@ -39,8 +40,8 @@ export function SubscribeButton({ planKey, planName, variant = "default" }: { pl
 export function PortalButton({ label = "Gerenciar assinatura", variant = "outline" }: { label?: string; variant?: "default" | "outline" }) {
   const { go, busy } = useStripeRedirect();
   return (
-    <Button variant={variant} disabled={busy} onClick={() => go(() => openPortalAction())}>
-      <ExternalLink aria-hidden="true" />
+    <Button variant={variant} disabled={busy} aria-busy={busy} onClick={() => go(() => openPortalAction())}>
+      {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : <ExternalLink aria-hidden="true" />}
       {busy ? "Abrindo portal…" : label}
     </Button>
   );
@@ -67,9 +68,11 @@ export function CheckoutReturnBanner({ result }: { result: Exclude<CheckoutRetur
         size="sm"
         variant="outline"
         disabled={pending}
+        aria-busy={pending}
         onClick={() =>
           startTransition(async () => {
-            await refreshBillingAction();
+            const result = await refreshBillingAction().catch(() => null);
+            if (!result?.ok) toast.error(result?.error ?? "Não foi possível atualizar agora. Tente novamente.");
             router.refresh();
           })
         }
