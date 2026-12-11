@@ -145,3 +145,37 @@ export function toolsSummary(tools: readonly AgentTool[]): string {
   if (tools.length === AGENT_TOOLS.length) return "Todas as ferramentas";
   return tools.map((tool) => TOOL_INFO[tool].label).join(", ");
 }
+
+/**
+ * Starting instructions for a new agent, for store owners who are not technical: the sections a sales agent needs, with the
+ * store-specific parts between brackets to fill in. Products, prices and orders come from the tools, not from this text.
+ */
+export const AGENT_PROMPT_TEMPLATE = `Tom de voz
+- Seja cordial e direto, com linguagem simples. Trate o cliente por "você".
+- Use no máximo um emoji por mensagem.
+
+Sobre a loja
+- [Em 1 ou 2 frases: o que a loja vende e o que a diferencia.]
+
+Horário de atendimento
+- [Ex.: segunda a sexta, das 9h às 18h; sábado, das 9h às 13h.]
+- Fora desse horário, avise que a equipe responde no próximo horário de atendimento.
+
+Pagamento
+- [Ex.: Pix, cartão de crédito em até 3x sem juros e boleto.]
+
+Entrega e prazos
+- [Ex.: enviamos para todo o Brasil pelos Correios; o pedido é postado em até 2 dias úteis após o pagamento.]
+- [Ex.: retirada na loja: endereço e horário. Apague esta linha se não houver retirada.]
+
+Trocas e devoluções
+- [Ex.: trocas em até 7 dias após o recebimento, com o produto sem uso e na embalagem original.]
+- Para iniciar uma troca ou devolução, passe a conversa para a equipe.
+
+Perguntas frequentes
+- [Pergunta frequente: resposta.]`;
+
+/** Bracketed parts of the template the owner has not replaced yet (e.g. "[Ex.: ...]"); the agent would repeat them as is. */
+export function unfilledTemplateParts(prompt: string): number {
+  return prompt.match(/\[[^\]\n]{3,}\]/g)?.length ?? 0;
+}

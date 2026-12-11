@@ -16,7 +16,7 @@ import { useRunAction } from "@/hooks/use-run-action";
 import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import type { Agent, AgentTool, Channel } from "@/lib/api/types";
 import { AGENT_TOOLS } from "@/lib/api/types";
-import { AGENT_NAME_MAX, AGENT_PROMPT_MAX, normalizeTools, TOOL_INFO } from "@/lib/domain/assistant";
+import { AGENT_NAME_MAX, AGENT_PROMPT_MAX, AGENT_PROMPT_TEMPLATE, normalizeTools, TOOL_INFO, unfilledTemplateParts } from "@/lib/domain/assistant";
 import { createAgentSchema, updateAgentSchema } from "@/lib/schemas/assistant";
 import { cn } from "@/lib/utils";
 
@@ -33,10 +33,11 @@ export function AgentForm({ agent, channels = [], readOnly = false }: AgentFormP
   const form = useClientValidation(action, validateWith(editing ? updateAgentSchema : createAgentSchema));
   const { run, pending: deleting } = useRunAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [prompt, setPrompt] = useState(agent?.systemPrompt ?? "");
+  const [prompt, setPrompt] = useState(agent?.systemPrompt ?? AGENT_PROMPT_TEMPLATE);
   const [tools, setTools] = useState<AgentTool[]>(agent?.enabledTools ?? [...AGENT_TOOLS]);
   const error = form.fieldError;
   const promptLeft = AGENT_PROMPT_MAX - prompt.length;
+  const unfilled = unfilledTemplateParts(prompt);
 
   const toggleTool = (tool: AgentTool, checked: boolean) => setTools((current) => normalizeTools(checked ? [...current, tool] : current.filter((entry) => entry !== tool)));
 
@@ -59,20 +60,33 @@ export function AgentForm({ agent, channels = [], readOnly = false }: AgentFormP
               label="Instruções (prompt)"
               htmlFor="agent-prompt"
               error={error("systemPrompt")}
-              hint="Tom de voz, políticas da loja, perguntas frequentes, prazos. As regras da plataforma vêm antes e não podem ser alteradas por este texto."
+              hint="Já vem com um modelo: troque o que está entre colchetes pelas informações da sua loja e apague o que não se aplica. Produtos, preços e pedidos o agente consulta sozinho. As regras da plataforma vêm antes e não podem ser alteradas por este texto."
             >
               <Textarea
                 {...fieldAria("agent-prompt", { hint: true, error: error("systemPrompt") })}
                 name="systemPrompt"
                 value={prompt}
                 onChange={(event) => setPrompt(event.target.value)}
-                rows={12}
+                rows={18}
                 maxLength={AGENT_PROMPT_MAX}
                 className="font-mono text-[0.8125rem] leading-relaxed"
               />
-              <p className={cn("text-right text-xs tabular-nums", promptLeft < 200 ? "text-warning" : "text-muted-foreground")} aria-live="polite">
-                {prompt.length.toLocaleString("pt-BR")} / {AGENT_PROMPT_MAX.toLocaleString("pt-BR")} caracteres
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {prompt.trim() === "" ? (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setPrompt(AGENT_PROMPT_TEMPLATE)}>
+                    Usar modelo de instruções
+                  </Button>
+                ) : unfilled > 0 ? (
+                  <p className="text-xs text-warning" aria-live="polite">
+                    {unfilled === 1 ? "Falta preencher 1 trecho entre colchetes." : `Faltam preencher ${unfilled} trechos entre colchetes.`} O agente repete o texto como está.
+                  </p>
+                ) : (
+                  <span />
+                )}
+                <p className={cn("ml-auto text-right text-xs tabular-nums", promptLeft < 200 ? "text-warning" : "text-muted-foreground")} aria-live="polite">
+                  {prompt.length.toLocaleString("pt-BR")} / {AGENT_PROMPT_MAX.toLocaleString("pt-BR")} caracteres
+                </p>
+              </div>
             </FormField>
 
             <label className="flex items-start gap-3 rounded-lg border border-border p-3">

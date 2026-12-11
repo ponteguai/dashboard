@@ -4,6 +4,16 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota
 [versionamento semântico](https://semver.org/lang/pt-BR/) quando passar a publicar versões.
 
+## [0.3.0] - 2026-12-11
+
+### Added
+
+- **Modelo de instruções para agentes novos**: o campo «Instruções (prompt)» de um agente novo já vem preenchido com um
+  modelo para quem não é técnico (tom de voz, sobre a loja, horário de atendimento, pagamento, entrega e prazos, trocas e
+  devoluções, perguntas frequentes), com os trechos da loja entre colchetes. O formulário avisa quantos trechos entre
+  colchetes ainda faltam preencher, e com o campo vazio o botão «Usar modelo de instruções» insere o modelo de novo
+  (`AGENT_PROMPT_TEMPLATE`, `unfilledTemplateParts`). Agentes existentes não mudam.
+
 ## [0.2.0] - 2026-12-11
 
 ### Changed

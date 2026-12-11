@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { AGENT_TOOLS } from "@/lib/api/types";
 import {
+  AGENT_PROMPT_MAX,
+  AGENT_PROMPT_TEMPLATE,
   CHANNEL_STATUS,
   CONVERSATION_STATUS,
   contactLabel,
@@ -12,9 +14,25 @@ import {
   SENDER_LABEL,
   TOOL_INFO,
   toolsSummary,
+  unfilledTemplateParts,
   whatsappLink,
 } from "./assistant";
 import { statusMeta } from "./status";
+
+describe("agent prompt template", () => {
+  it("covers what a sales agent needs and fits the API limit", () => {
+    expect(AGENT_PROMPT_TEMPLATE.length).toBeLessThanOrEqual(AGENT_PROMPT_MAX);
+    for (const section of ["Tom de voz", "Horário de atendimento", "Pagamento", "Entrega e prazos", "Trocas e devoluções", "Perguntas frequentes"]) {
+      expect(AGENT_PROMPT_TEMPLATE).toContain(section);
+    }
+  });
+
+  it("counts the bracketed parts still to fill in", () => {
+    expect(unfilledTemplateParts(AGENT_PROMPT_TEMPLATE)).toBeGreaterThan(0);
+    expect(unfilledTemplateParts("Horário: [Ex.: 9h às 18h]\nPix [x]")).toBe(1);
+    expect(unfilledTemplateParts("Horário: 9h às 18h, segunda a sexta.")).toBe(0);
+  });
+});
 
 describe("tool descriptions", () => {
   it("describe exactly the tools the API supports, in pt-BR", () => {
