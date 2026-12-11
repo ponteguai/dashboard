@@ -16,7 +16,7 @@ import { useRunAction } from "@/hooks/use-run-action";
 import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import type { Agent, AgentTool, Channel } from "@/lib/api/types";
 import { AGENT_TOOLS } from "@/lib/api/types";
-import { AGENT_NAME_MAX, AGENT_PROMPT_MAX, DEFAULT_TEMPERATURE, normalizeTools, temperatureLabel, TOOL_INFO } from "@/lib/domain/assistant";
+import { AGENT_NAME_MAX, AGENT_PROMPT_MAX, normalizeTools, TOOL_INFO } from "@/lib/domain/assistant";
 import { createAgentSchema, updateAgentSchema } from "@/lib/schemas/assistant";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +34,6 @@ export function AgentForm({ agent, channels = [], readOnly = false }: AgentFormP
   const { run, pending: deleting } = useRunAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [prompt, setPrompt] = useState(agent?.systemPrompt ?? "");
-  const [temperature, setTemperature] = useState(agent?.temperature ?? DEFAULT_TEMPERATURE);
   const [tools, setTools] = useState<AgentTool[]>(agent?.enabledTools ?? [...AGENT_TOOLS]);
   const error = form.fieldError;
   const promptLeft = AGENT_PROMPT_MAX - prompt.length;
@@ -75,25 +74,6 @@ export function AgentForm({ agent, channels = [], readOnly = false }: AgentFormP
                 {prompt.length.toLocaleString("pt-BR")} / {AGENT_PROMPT_MAX.toLocaleString("pt-BR")} caracteres
               </p>
             </FormField>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Modelo (opcional)" htmlFor="agent-model" error={error("model")} hint="Vazio usa o modelo padrão da plataforma. Ex.: openai/gpt-4o-mini">
-                <Input {...fieldAria("agent-model", { hint: true, error: error("model") })} name="model" defaultValue={agent?.model ?? ""} maxLength={100} autoCapitalize="none" spellCheck={false} />
-              </FormField>
-              <FormField label={`Temperatura: ${temperature.toLocaleString("pt-BR")} · ${temperatureLabel(temperature)}`} htmlFor="agent-temperature" error={error("temperature")} hint="0 = respostas mais previsíveis; 1 = mais variadas. Para vendas, valores baixos costumam ser melhores.">
-                <input
-                  {...fieldAria("agent-temperature", { hint: true, error: error("temperature") })}
-                  name="temperature"
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={temperature}
-                  onChange={(event) => setTemperature(Number(event.target.value))}
-                  className="h-10 w-full accent-primary"
-                />
-              </FormField>
-            </div>
 
             <label className="flex items-start gap-3 rounded-lg border border-border p-3">
               <Checkbox name="active" defaultChecked={agent?.active ?? true} className="mt-0.5" />

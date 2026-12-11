@@ -1043,19 +1043,20 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     expect(await agents.list(tenantId())).toEqual([]);
 
     const created = expectOk(
-      await createAgentAction(null, fd({ name: `Sofia ${suffix}`, systemPrompt: "Seja gentil e objetiva.", model: "", temperature: "0,35", enabledTools: JSON.stringify(["search_catalog", "quote_cart", "handoff_to_human"]), active: "on" })),
+      await createAgentAction(null, fd({ name: `Sofia ${suffix}`, systemPrompt: "Seja gentil e objetiva.", enabledTools: JSON.stringify(["search_catalog", "quote_cart", "handoff_to_human"]), active: "on" })),
     );
     const agentId = idFrom(created.redirectTo);
     let list = parseList<Agent>(agentSchema, await agents.list(tenantId()));
-    expect(list).toEqual([expect.objectContaining({ id: agentId, name: `Sofia ${suffix}`, temperature: 0.35, model: null, active: true, enabledTools: ["search_catalog", "quote_cart", "handoff_to_human"] })]);
+    // The form does not ask for model or temperature: the platform defaults apply
+    expect(list).toEqual([expect.objectContaining({ id: agentId, name: `Sofia ${suffix}`, temperature: 0.3, model: null, active: true, enabledTools: ["search_catalog", "quote_cart", "handoff_to_human"] })]);
 
-    expectOk(await updateAgentAction(null, fd({ agentId, name: `Sofia ${suffix}`, systemPrompt: "", model: "gpt-4o-mini", temperature: "0.8", enabledTools: "[]" })));
+    expectOk(await updateAgentAction(null, fd({ agentId, name: `Sofia ${suffix}`, systemPrompt: "", enabledTools: "[]" })));
     list = parseList<Agent>(agentSchema, await agents.list(tenantId()));
-    expect(list[0]).toMatchObject({ systemPrompt: "", model: "gpt-4o-mini", temperature: 0.8, enabledTools: [], active: false });
+    expect(list[0]).toMatchObject({ systemPrompt: "", model: null, temperature: 0.3, enabledTools: [], active: false });
 
     const unknownTool = await apiError(agents.create(tenantId(), { name: "x", enabledTools: ["rm_rf"] as never }));
     expect(unknownTool).toMatchObject({ status: 400, code: "validation_error" });
-    expect(expectFail(await createAgentAction(null, fd({ name: "A", systemPrompt: "x".repeat(8001), temperature: "0.3", enabledTools: "[]" }))).fieldErrors).toHaveProperty("systemPrompt");
+    expect(expectFail(await createAgentAction(null, fd({ name: "A", systemPrompt: "x".repeat(8001), enabledTools: "[]" }))).fieldErrors).toHaveProperty("systemPrompt");
 
     const deleted = expectOk(await deleteAgentAction(agentId));
     expect(deleted.redirectTo).toBe("/agents");

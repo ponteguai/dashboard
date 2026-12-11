@@ -1,38 +1,24 @@
 import { z } from "zod";
-import { AGENT_MODEL_RE, AGENT_NAME_MAX, AGENT_PROMPT_MAX, STAFF_MESSAGE_MAX } from "@/lib/domain/assistant";
+import { AGENT_NAME_MAX, AGENT_PROMPT_MAX, STAFF_MESSAGE_MAX } from "@/lib/domain/assistant";
 import { AGENT_TOOLS } from "@/lib/api/types";
 import { parseReaisToCents } from "@/lib/format/money";
 import { checkbox, jsonField, optionalText, requiredText, uuidField } from "./common";
-
-const temperature = z
-  .string({ error: "Temperatura: campo obrigatório." })
-  .trim()
-  .transform((value) => Number(value.replace(",", ".")))
-  .refine((value) => Number.isFinite(value) && value >= 0 && value <= 1, "Temperatura: informe um valor entre 0 e 1.")
-  .transform((value) => Math.round(value * 100) / 100);
 
 const tools = jsonField(
   z.array(z.enum(AGENT_TOOLS, { error: "Ferramenta desconhecida." })).transform((list) => [...new Set(list)]),
   "Ferramentas",
 );
 
-const model = z
-  .string()
-  .trim()
-  .max(100, "Modelo: use no máximo 100 caracteres.")
-  .refine((value) => value === "" || AGENT_MODEL_RE.test(value), "Modelo: use apenas letras, números, ponto, hífen, dois-pontos e barra.")
-  .optional();
-
+// Model and temperature are not asked: new agents use the platform defaults and edits keep the stored values
 const agentFields = {
   name: requiredText("Nome", AGENT_NAME_MAX),
   systemPrompt: z.string().max(AGENT_PROMPT_MAX, `Instruções: use no máximo ${AGENT_PROMPT_MAX} caracteres.`).optional().transform((value) => value ?? ""),
-  temperature,
   enabledTools: tools,
   active: checkbox,
 };
 
-export const createAgentSchema = z.object({ ...agentFields, model: model.transform((value) => (value ? value : null)) });
-export const updateAgentSchema = z.object({ agentId: uuidField("Agente"), ...agentFields, model: model.transform((value) => (value ? value : null)) });
+export const createAgentSchema = z.object(agentFields);
+export const updateAgentSchema = z.object({ agentId: uuidField("Agente"), ...agentFields });
 
 const channelName = requiredText("Nome do canal", 100);
 const optionalAgent = z

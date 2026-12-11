@@ -34,11 +34,11 @@ describe("forms validated in the browser", () => {
     expect(!blank.success && blank.failure.fieldErrors?.text).toBe("Mensagem: campo obrigatório.");
   });
 
-  it("agent needs a name, a temperature between 0 and 1 and a bounded prompt", () => {
-    const base = { name: "Vendas", systemPrompt: "", temperature: "0.3", enabledTools: "[]" };
+  it("agent needs a name and a bounded prompt", () => {
+    const base = { name: "Vendas", systemPrompt: "", enabledTools: "[]" };
     expect(parseForm(createAgentSchema, form(base)).success).toBe(true);
-    const bad = parseForm(createAgentSchema, form({ ...base, name: "", temperature: "2" }));
-    expect(!bad.success && Object.keys(bad.failure.fieldErrors ?? {})).toEqual(expect.arrayContaining(["name", "temperature"]));
+    const bad = parseForm(createAgentSchema, form({ ...base, name: "", systemPrompt: "x".repeat(8001) }));
+    expect(!bad.success && Object.keys(bad.failure.fieldErrors ?? {})).toEqual(expect.arrayContaining(["name", "systemPrompt"]));
   });
 
   it("cloud channel asks for the access token and the phone number id", () => {

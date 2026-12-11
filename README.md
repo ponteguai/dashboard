@@ -457,7 +457,8 @@ operam a empresa **com a função de quem entrou**. Vem **desligado por padrão*
   `https`); quem já tem assinatura ativa usa o portal (`POST /billing/portal`). Sem Stripe configurado na API
   (`enabled: false`) a página explica que não há planos nem cobrança.
 - **WhatsApp**: `/channels` (criar, conectar por QR/código de pareamento, editar, excluir), `/agents` (CRUD; prompt até 8000
-  caracteres, temperatura 0–1, ferramentas com descrição em pt-BR), `/conversations` (lista e conversa com envio como
+  caracteres, ferramentas com descrição em pt-BR; modelo e temperatura não são pedidos: agentes novos usam os padrões da
+  plataforma e a edição mantém os valores salvos), `/conversations` (lista e conversa com envio como
   pessoa, devolver ao agente, encerrar), `/order-requests` (aprovar com preço por item, recusar). Detalhes:
   - O QR é exibido só se for imagem `data:image/(png|jpeg|webp);base64` pequena (`qrImageSrc`); o status é checado a cada
     4 s por até 3 min **apenas enquanto o diálogo está aberto** (`startPolling`), lendo o status guardado (atualizado pelo

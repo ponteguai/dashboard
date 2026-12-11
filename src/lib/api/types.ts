@@ -667,8 +667,6 @@ export interface Agent {
 export interface AgentInput {
   name?: string;
   systemPrompt?: string;
-  model?: string | null;
-  temperature?: number;
   enabledTools?: AgentTool[];
   active?: boolean;
 }
