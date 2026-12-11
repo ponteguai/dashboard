@@ -377,7 +377,19 @@ Back-office da equipe da plataforma, visualmente distinto (faixa escura "Adminis
 - **Telas**: Visão geral, Empresas (busca, status, plano, paginação com total), Detalhe da empresa (perfil, membros, lojas
   e domínios, assinatura, uso x limites (as seis dimensões, com os contadores mensais), GMV por mês em barras acessíveis, tarefas de IA, atividade recente, **suspender /
   reativar** com motivo obrigatório e confirmação, auditado), Auditoria (todas as empresas), Tarefas de IA (`dead|failed`
-  + reenfileirar), **Reembolsos pendentes**, Domínios e Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período).
+  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período) e **Planos**.
+- **Planos** (`/admin/plans`, `/admin/plans/new`, `/admin/plans/[id]`; API `/v1/admin/billing/plans`): lista por
+  `sortOrder` com status (Ativo / Arquivado / Padrão), preço mensal atual, taxa em %, limites, teste e assinantes. O
+  formulário recebe a taxa em percentual («2», «1,5» → `feeBps` = percentual × 100, de 0 a 100%), cada um dos seis limites
+  como número **ou** a caixa «Ilimitado» (`null`; campo vazio sem a caixa é erro, para uma omissão nunca virar
+  "ilimitado") e o preço em reais (`parseReaisToCents`, mínimo R$ 1,00) ou, como opção avançada, um `price_...` já
+  existente no Stripe. A criação manda `Idempotency-Key` (a mesma enquanto os dados não mudam, então repetir após um
+  timeout não cria dois planos). A edição envia todos os campos editáveis (a chave não muda); a taxa nova vale a partir da
+  próxima fatura de renovação. «Novo preço» cria um novo preço no Stripe após confirmação (os assinantes atuais mantêm o
+  deles) e mostra quantos ficaram em preços antigos e, com `portalSync: "manual"`, o aviso para atualizar o portal do
+  cliente no Stripe. Arquivar/reativar com confirmação. O plano **padrão** (empresas sem assinatura paga) é editável, mas
+  sem preço, teste nem arquivamento; `422 billing_not_configured` vira "O Stripe não está configurado: só o plano padrão
+  pode ser editado.". Regras puras em `lib/domain/plans.ts`, formulários em `lib/schemas/admin-plans.ts`.
 - **Reembolsos pendentes** (`/admin/refunds?status=pending|succeeded|failed`, com `X-Total-Count`): a fila dos reembolsos
   pelo gateway que o Pagar.me nunca confirmou (mais antigos primeiro; ver o link no detalhe da empresa). Cada item traz
   `resolvable` (pendente há mais de 15 min); os que ainda não podem mostram "Resolvível em N min". **Resolver** abre um

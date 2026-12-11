@@ -121,6 +121,7 @@ import type {
   AdminDomain,
   AdminFeePeriod,
   AdminOverview,
+  AdminPlan,
   AdminRefund,
   AdminResolvedRefund,
   AdminTenantDetail,
@@ -175,6 +176,7 @@ import {
   adminDomainSchema,
   adminFeePeriodSchema,
   adminOverviewSchema,
+  adminPlanSchema,
   adminRefundSchema,
   adminResolvedRefundSchema,
   adminTenantDetailSchema,
@@ -2260,6 +2262,11 @@ describe.skipIf(!enabled)("API contract (live)", () => {
       for (const status of [undefined, "invoiced", "paid", "overdue"]) parseList<AdminFeePeriod>(adminFeePeriodSchema, (await admin.feePeriods({ status })).items);
       for (const status of [undefined, "pending", "succeeded", "failed"]) parseList<AdminRefund>(adminRefundSchema, (await admin.refunds({ status })).items);
       expect((await apiError(admin.feePeriods({ status: "nope" }))).status).toBe(400);
+
+      const plans = parseList<AdminPlan>(adminPlanSchema, (await admin.plans()).items);
+      expect(plans.filter((plan) => plan.isDefault)).toHaveLength(1);
+      expect(parse<AdminPlan>(adminPlanSchema, await admin.plan(plans[0]!.id)).id).toBe(plans[0]!.id);
+      expect((await apiError(admin.plan(randomUUID()))).status).toBe(404);
     });
   });
 

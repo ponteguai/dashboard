@@ -1,6 +1,22 @@
 import { apiFetch, apiFetchMeta, apiFetchPage } from "./client";
 import { normalizeAdminOverview, normalizeAdminTenant } from "./normalize";
-import type { AdminAiJob, AdminAuditLog, AdminDomain, AdminFeePeriod, AdminOverview, AdminRefund, AdminResolvedRefund, AdminTenantDetail, AdminTenantRow, AuditLogFilters, ResolveRefundInput } from "./types";
+import type {
+  AdminAiJob,
+  AdminAuditLog,
+  AdminDomain,
+  AdminFeePeriod,
+  AdminOverview,
+  AdminPlan,
+  AdminPlanPriceChange,
+  AdminRefund,
+  AdminResolvedRefund,
+  AdminTenantDetail,
+  AdminTenantRow,
+  AuditLogFilters,
+  CreatePlanInput,
+  ResolveRefundInput,
+  UpdatePlanInput,
+} from "./types";
 
 /**
  * The platform back-office (`/v1/admin/*`). These calls deliberately never pass a `tenantId`: admins act outside any
@@ -45,4 +61,23 @@ export const admin = {
     const { data, headers } = await apiFetchMeta<AdminResolvedRefund>(`/admin/refunds/${refundId}/resolve`, { method: "POST", body: input });
     return { refund: data, replayed: headers.get("idempotent-replayed") === "true" };
   },
+
+  /** Every subscription plan, archived included (not paginated: there are only a handful). */
+  plans: () => apiFetchPage<AdminPlan>("/admin/billing/plans"),
+
+  plan: (planId: string) => apiFetch<AdminPlan>(`/admin/billing/plans/${planId}`),
+
+  /** Creates the Stripe product/price too; a retry with the same `Idempotency-Key` returns the plan it already made. */
+  createPlan: (input: CreatePlanInput, idempotencyKey: string) =>
+    apiFetch<AdminPlan>("/admin/billing/plans", { method: "POST", body: input, headers: { "Idempotency-Key": idempotencyKey } }),
+
+  updatePlan: (planId: string, input: UpdatePlanInput) => apiFetch<AdminPlan>(`/admin/billing/plans/${planId}`, { method: "PATCH", body: input }),
+
+  /** New Stripe price; current subscribers keep the one they have. */
+  changePlanPrice: (planId: string, monthlyPriceCents: number) =>
+    apiFetch<AdminPlanPriceChange>(`/admin/billing/plans/${planId}/price`, { method: "POST", body: { monthlyPriceCents } }),
+
+  archivePlan: (planId: string) => apiFetch<AdminPlan>(`/admin/billing/plans/${planId}/archive`, { method: "POST" }),
+
+  unarchivePlan: (planId: string) => apiFetch<AdminPlan>(`/admin/billing/plans/${planId}/unarchive`, { method: "POST" }),
 };

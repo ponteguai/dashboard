@@ -557,6 +557,21 @@ export const adminDomainSchema = z.object({
   updatedAt: iso,
 });
 
+export const adminPlanSchema = z.object({
+  id: uuid,
+  key: z.string(),
+  name: z.string(),
+  description: nullableString,
+  feeBps: z.number().int().min(0).max(10_000),
+  limits: planLimits,
+  trialDays: z.number().int().min(0),
+  isDefault: z.boolean(),
+  status: z.enum(["active", "archived"]),
+  sortOrder: z.number().int(),
+  stripeProductId: nullableString,
+  prices: z.array(z.object({ id: uuid, stripePriceId: z.string(), amountCents: cents, status: z.enum(["current", "retired"]), createdAt: iso, subscribers: z.number().int().min(0) })),
+  subscribers: z.number().int().min(0).nullable(),
+});
 export const adminFeePeriodSchema = z.object({
   id: uuid,
   tenantId: uuid,

@@ -13,6 +13,16 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   devoluções, perguntas frequentes), com os trechos da loja entre colchetes. O formulário avisa quantos trechos entre
   colchetes ainda faltam preencher, e com o campo vazio o botão «Usar modelo de instruções» insere o modelo de novo
   (`AGENT_PROMPT_TEMPLATE`, `unfilledTemplateParts`). Agentes existentes não mudam.
+- **Planos de assinatura na administração** (`/admin/plans`, item «Planos» do menu do admin): lista dos planos (ordem,
+  status Ativo/Arquivado/Padrão, preço mensal, taxa em %, limites, dias de teste e assinantes), **Novo plano**
+  (`/admin/plans/new`: chave, nome, descrição, preço mensal em reais ou um preço já existente no Stripe, taxa em percentual
+  — «2» ou «1,5» —, os seis limites com a opção «Ilimitado», dias de teste e ordem; envia `Idempotency-Key`, reaproveitada
+  em novas tentativas com os mesmos dados) e o **detalhe** (`/admin/plans/[id]`: edição dos campos, com o aviso de que a
+  taxa vale a partir da próxima fatura de renovação; card «Preço mensal» com histórico de preços e assinantes por preço e
+  «Novo preço» com confirmação — os assinantes atuais mantêm o preço antigo, e o aviso quando o portal do cliente do
+  Stripe precisa ser atualizado à mão —; arquivar/reativar com confirmação). O plano padrão é editável, mas não tem preço,
+  teste nem arquivamento. Sem Stripe configurado, a tela explica que só o plano padrão pode ser editado. Usa
+  `/v1/admin/billing/plans` da API.
 
 ## [0.2.0] - 2026-12-11
 

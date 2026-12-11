@@ -912,6 +912,71 @@ export interface ResolveRefundInput {
 /** The refund after `POST /v1/admin/refunds/:id/resolve`. */
 export type AdminResolvedRefund = Refund & { tenantId: string };
 
+/** A Stripe price of a plan. Prices are immutable: a change creates a new one and retires the old one. */
+export interface AdminPlanPrice {
+  id: string;
+  stripePriceId: string;
+  amountCents: number;
+  status: "current" | "retired";
+  createdAt: string;
+  /** Entitled subscriptions (trialing, active, past_due) still on this price. */
+  subscribers: number;
+}
+
+/** A subscription plan as the platform admin sees it (`GET /v1/admin/billing/plans[/:id]`). */
+export interface AdminPlan {
+  id: string;
+  /** Immutable slug; also what subscriptions store as `planKey`. */
+  key: string;
+  name: string;
+  description: string | null;
+  /** Basis points: 100 = 1%. */
+  feeBps: number;
+  limits: PlanLimits;
+  trialDays: number;
+  /** The plan of tenants without a paid subscription: never has a price, a trial, nor is archived. */
+  isDefault: boolean;
+  status: "active" | "archived";
+  sortOrder: number;
+  stripeProductId: string | null;
+  /** Current price first, then the retired ones. */
+  prices: AdminPlanPrice[];
+  /** Entitled subscriptions on the plan; null for the default plan. */
+  subscribers: number | null;
+}
+
+/** `POST /v1/admin/billing/plans` (exactly one of `monthlyPriceCents` / `stripePriceId`). */
+export interface CreatePlanInput {
+  key: string;
+  name: string;
+  description?: string;
+  feeBps: number;
+  limits: PlanLimits;
+  trialDays?: number;
+  sortOrder?: number;
+  monthlyPriceCents?: number;
+  stripePriceId?: string;
+}
+
+/** `PATCH /v1/admin/billing/plans/:id` (`limits` replaces all six; the key never changes). */
+export interface UpdatePlanInput {
+  name?: string;
+  description?: string | null;
+  feeBps?: number;
+  limits?: PlanLimits;
+  trialDays?: number;
+  sortOrder?: number;
+}
+
+/** `POST /v1/admin/billing/plans/:id/price`. */
+export interface AdminPlanPriceChange {
+  plan: AdminPlan;
+  /** Subscribers still paying a retired (grandfathered) price. */
+  subscribersOnRetiredPrices: number;
+  /** `manual`: the new price must be added to the Stripe customer portal by hand. */
+  portalSync: "done" | "manual";
+}
+
 // ---- AI access (authenticated MCP server)
 
 /** `GET/PATCH /v1/tenants/:id/ai-access` (owner only). `mcp.url` is null while the platform has the MCP server off. */
