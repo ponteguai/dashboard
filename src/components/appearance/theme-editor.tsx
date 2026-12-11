@@ -339,7 +339,7 @@ export function ThemeEditor({ storeId, seed, savedTheme, storefrontBase, onResto
         </Card>
       </div>
 
-      <aside className="xl:sticky xl:top-20 xl:self-start" aria-label="Pré-visualização do design em edição">
+      <aside className="xl:sticky xl:top-4 xl:self-start" aria-label="Pré-visualização do design em edição">
         <Card>
           <CardHeader>
             <CardTitle>Pré-visualização ao vivo</CardTitle>

@@ -8,6 +8,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Changed
 
+- **Layout fixo**: o menu lateral e a barra superior do painel e da administração não rolam mais com a página; só a área de conteúdo rola (`h-dvh` no shell, contêiner de rolagem em volta do `<main>`). A pré-visualização fixa do editor de design usa `top-4`, já que a barra deixou de sobrepor o conteúdo.
+
 - **Formulários e ações**: todo formulário valida no navegador, antes de enviar, com os mesmos schemas zod das Server Actions (mensagens em
   português por campo, foco no primeiro campo inválido, `aria-invalid`/`aria-describedby`); o hook é `useClientValidation` /
   `validateWith` (`components/forms/use-client-validation.ts`). Toda ação mostra carregamento (botão desabilitado com spinner, sem envio

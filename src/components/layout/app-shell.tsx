@@ -59,12 +59,12 @@ export function AppShell({ role, tenants, activeTenantId, badges, flags, platfor
   const [drawerOpen, setDrawerOpen] = React.useState(false);
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[16rem_1fr]">
+    <div className="h-dvh overflow-hidden lg:grid lg:grid-cols-[16rem_1fr]">
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:shadow">
         Pular para o conteúdo
       </a>
 
-      <aside className="hidden border-r border-border bg-card lg:flex lg:flex-col" aria-label="Menu lateral">
+      <aside className="hidden h-dvh border-r border-border bg-card lg:flex lg:flex-col" aria-label="Menu lateral">
         <div className="flex h-16 items-center px-5">
           <Brand />
         </div>
@@ -77,8 +77,8 @@ export function AppShell({ role, tenants, activeTenantId, badges, flags, platfor
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-card/95 px-4 backdrop-blur sm:px-6">
+      <div className="flex h-dvh min-w-0 flex-col">
+        <header className="z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card px-4 sm:px-6">
           <DialogPrimitive.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
             <DialogPrimitive.Trigger asChild>
               <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Abrir menu">
@@ -119,9 +119,12 @@ export function AppShell({ role, tenants, activeTenantId, badges, flags, platfor
           </div>
         </header>
 
-        <main id="conteudo" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-          {children}
-        </main>
+        {/* Only this area scrolls: the sidebar and the header stay where they are */}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <main id="conteudo" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );
