@@ -77,6 +77,14 @@ describe("product schemas", () => {
     if (!wholesale.success) expect(wholesale.failure.fieldErrors?.wholesalePriceCents).toMatch(/atacado/);
   });
 
+  it("leaves a blank SKU out on create (the API generates one), but requires it on update", () => {
+    const blank = parseForm(createProductSchema, form({ ...base, sku: "   " }));
+    expect(blank.success && blank.data.sku).toBeUndefined();
+    const given = parseForm(createProductSchema, form({ ...base, sku: " PERF-001 " }));
+    expect(given.success && given.data.sku).toBe("PERF-001");
+    expect(parseForm(updateProductSchema, form({ ...base, sku: "" })).success).toBe(false);
+  });
+
   it("rejects malformed JSON lists and invalid cents", () => {
     expect(parseForm(createProductSchema, form({ ...base, imageUrls: "{oops" })).success).toBe(false);
     expect(parseForm(createProductSchema, form({ ...base, retailPriceCents: "12,5" })).success).toBe(false);

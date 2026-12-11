@@ -48,8 +48,18 @@ export function ProductForm({ product, readOnly = false, facets = EMPTY_FACETS, 
           <CardContent className="space-y-4">
             {product ? <input type="hidden" name="productId" value={product.id} /> : null}
             <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
-              <FormField label="SKU" htmlFor="sku" error={error("sku")} hint="Código único. Letras, números, ponto, hífen e sublinhado." required>
-                <Input {...fieldAria("sku", { hint: true, error: error("sku") })} name="sku" defaultValue={product?.sku} maxLength={64} required />
+              <FormField
+                label="SKU"
+                htmlFor="sku"
+                error={error("sku")}
+                hint={
+                  editing
+                    ? "Código único. Letras, números, ponto, hífen e sublinhado."
+                    : "Opcional: deixe em branco para gerar a partir do nome (ex.: DIOR-SAUVAGE-EAU-7K3F)."
+                }
+                required={editing}
+              >
+                <Input {...fieldAria("sku", { hint: true, error: error("sku") })} name="sku" defaultValue={product?.sku} maxLength={64} required={editing} />
               </FormField>
               <FormField label="Nome" htmlFor="name" error={error("name")} required>
                 <Input {...fieldAria("name", { error: error("name") })} name="name" defaultValue={product?.name} maxLength={200} required />

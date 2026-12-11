@@ -12,7 +12,15 @@ import {
 
 export const MAX_PRODUCT_IMAGES = 8;
 
-const sku = requiredText("SKU", 64).regex(/^[A-Za-z0-9._-]+$/, "SKU: use apenas letras, números, ponto, hífen e sublinhado.");
+const SKU_CHARACTERS = "SKU: use apenas letras, números, ponto, hífen e sublinhado.";
+const sku = requiredText("SKU", 64).regex(/^[A-Za-z0-9._-]+$/, SKU_CHARACTERS);
+/** On creation a blank SKU is left out: the API generates one from the name. */
+const optionalSku = z
+  .string()
+  .optional()
+  .transform((value) => (value ?? "").trim())
+  .pipe(z.string().max(64, "SKU: use no máximo 64 caracteres.").regex(/^[A-Za-z0-9._-]*$/, SKU_CHARACTERS))
+  .transform((value) => value || undefined);
 
 const imageUrls = jsonField(
   z
@@ -69,7 +77,7 @@ const tagsText = z
 
 export const createProductSchema = z
   .object({
-    sku,
+    sku: optionalSku,
     name: requiredText("Nome", 200),
     description: optionalText("Descrição", 5000),
     brand: brandText.transform((value) => value || undefined),

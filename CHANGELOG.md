@@ -22,6 +22,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Added
 
+- **SKU opcional ao criar produto**: deixado em branco, o campo não é enviado e a API gera um código a partir do nome
+  (ex.: `DIOR-SAUVAGE-EAU-7K3F`), exibido na página do produto após salvar. Na edição o SKU continua obrigatório.
 - **Marca e tags de produto** (contrato da API: `brand` e `tags` no produto, filtros `brand`/`tag` em `GET /v1/products`,
   `GET /v1/products/facets`). O formulário de produto ganhou **«Marca»** (com as marcas já usadas como sugestão, para manter a mesma
   grafia) e **«Tags»** (separadas por vírgula; guardadas em minúsculas, sem repetição, até 20 de até 40 caracteres; as tags mais usadas

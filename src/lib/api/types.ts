@@ -301,7 +301,8 @@ export interface CatalogFacets {
 }
 
 export interface CreateProductInput {
-  sku: string;
+  /** Omitted: the API generates one from the name. */
+  sku?: string;
   name: string;
   description?: string;
   brand?: string;
