@@ -22,8 +22,11 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 
   const product = await orNotFound(products.get(tenantId, id));
   const storeList = await stores.list(tenantId);
-  const catalogs = await Promise.all(storeList.map((store) => stores.listProducts(tenantId, store.id)));
   const canWrite = session.can("catalog:write");
+  const [catalogs, facets] = await Promise.all([
+    Promise.all(storeList.map((store) => stores.listProducts(tenantId, store.id))),
+    canWrite ? products.facetsOrEmpty(tenantId) : undefined,
+  ]);
   const uploadsConfig = uploadsConfigFromEnv();
 
   return (
@@ -35,7 +38,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         meta={product.active ? <Badge tone="success">Ativo</Badge> : <Badge>Inativo</Badge>}
       />
       <div className="space-y-6">
-        <ProductForm key={JSON.stringify(product)} product={product} readOnly={!canWrite} uploadStoreId={pickUploadStoreId(storeList)} uploads={uploadsConfig} />
+        <ProductForm key={JSON.stringify(product)} product={product} readOnly={!canWrite} facets={facets} uploadStoreId={pickUploadStoreId(storeList)} uploads={uploadsConfig} />
 
         <Card>
           <CardHeader className="sm:flex-col sm:items-start">

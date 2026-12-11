@@ -10,23 +10,27 @@ import { MoneyInput } from "@/components/ui/money-input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { createProductAction, updateProductAction } from "@/app/(dashboard)/products/actions";
 import { useFormAction } from "@/hooks/use-form-action";
-import type { Product } from "@/lib/api/types";
+import type { CatalogFacets, Product } from "@/lib/api/types";
 import type { UploadsConfig } from "@/lib/domain/uploads";
 import { createProductSchema, updateProductSchema } from "@/lib/schemas/products";
+import { ProductClassification } from "./product-classification";
 import { ProductImages } from "./product-images";
 
 const validateCreate = validateWith(createProductSchema);
 const validateUpdate = validateWith(updateProductSchema);
+const EMPTY_FACETS: CatalogFacets = { brands: [], tags: [] };
 
 interface ProductFormProps {
   product?: Product;
   readOnly?: boolean;
+  /** Brands and tags already in the catalog, offered as suggestions. */
+  facets?: CatalogFacets;
   /** Store used for image upload tickets (null: the tenant has no store yet). */
   uploadStoreId: string | null;
   uploads: UploadsConfig;
 }
 
-export function ProductForm({ product, readOnly = false, uploadStoreId, uploads }: ProductFormProps) {
+export function ProductForm({ product, readOnly = false, facets = EMPTY_FACETS, uploadStoreId, uploads }: ProductFormProps) {
   const editing = Boolean(product);
   const action = useFormAction(editing ? updateProductAction : createProductAction, { successMessage: editing ? "Produto salvo." : undefined });
   const form = useClientValidation(action, editing ? validateUpdate : validateCreate);
@@ -54,6 +58,7 @@ export function ProductForm({ product, readOnly = false, uploadStoreId, uploads 
             <FormField label="Descrição" htmlFor="description" error={error("description")} hint="Exibida nas lojas. Até 5000 caracteres.">
               <Textarea {...fieldAria("description", { hint: true, error: error("description") })} name="description" defaultValue={product?.description ?? ""} rows={4} maxLength={5000} />
             </FormField>
+            <ProductClassification product={product} facets={facets} error={error} />
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Preço de varejo" htmlFor="retailPrice" error={error("retailPriceCents")} required>
                 <MoneyInput {...fieldAria("retailPrice", { error: error("retailPriceCents") })} name="retailPriceCents" defaultCents={product?.retailPriceCents} />

@@ -278,6 +278,10 @@ export interface Product {
   sku: string;
   name: string;
   description: string | null;
+  /** As typed by the owner; matched case-insensitively by the API. */
+  brand: string | null;
+  /** Lowercase, unique, at most 20. */
+  tags: string[];
   retailPriceCents: number;
   wholesalePriceCents: number | null;
   active: boolean;
@@ -285,10 +289,23 @@ export interface Product {
   createdAt: string;
 }
 
+export interface CatalogFacet {
+  name: string;
+  productCount: number;
+}
+
+/** `GET /products/facets`: brands and tags in use, most used first. */
+export interface CatalogFacets {
+  brands: CatalogFacet[];
+  tags: CatalogFacet[];
+}
+
 export interface CreateProductInput {
   sku: string;
   name: string;
   description?: string;
+  brand?: string;
+  tags?: string[];
   retailPriceCents: number;
   wholesalePriceCents?: number | null;
   imageUrls?: string[];
@@ -298,6 +315,10 @@ export interface UpdateProductInput {
   sku?: string;
   name?: string;
   description?: string | null;
+  /** `null` clears. */
+  brand?: string | null;
+  /** `null` clears. */
+  tags?: string[] | null;
   retailPriceCents?: number;
   wholesalePriceCents?: number | null;
   imageUrls?: string[];

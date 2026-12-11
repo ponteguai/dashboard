@@ -147,7 +147,8 @@ Os links enviados pela API (`/invite`, `/orders`, `/order-requests`, `/conversat
 
 `src/test/integration/api-contract.integration.test.ts` roda **os módulos reais** de `src/lib/api/*` e as **Server Actions**
 reais contra uma API em execução, como um cenário único e ordenado: onboarding → sessão (`/v1/me`, `getSession`) → loja
-(criar, PATCH de perfil/cor/contato/`allowedOrigins`, GET uma) → produto (criar, editar, listar com `q`/`active`, publicar) →
+(criar, PATCH de perfil/cor/contato/`allowedOrigins`, GET uma) → produto (criar e editar com marca/tags, listar com
+`q`/`active`/`brand`/`tag`, `/products/facets`, publicar) →
 cliente → pedido (itens do catálogo e avulsos, endereço de entrega, filtros, GET enriquecido, PATCH de endereço/notas,
 marcar pago, **dois envios** com transportadoras diferentes até `completed`, link de acompanhamento) → cancelamento num
 segundo pedido → pagamentos → domínios → credenciais de pagamento (segredo nunca devolvido; senha do webhook só uma vez) →

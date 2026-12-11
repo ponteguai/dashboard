@@ -11,10 +11,10 @@ vi.mock("@/app/(dashboard)/customers/actions", () => ({ createCustomerAction: vi
 vi.mock("@/app/(dashboard)/products/actions", () => ({ createProductAction: vi.fn(), updateProductAction: vi.fn() }));
 vi.mock("@/app/(dashboard)/channels/actions", () => ({ createChannelAction: vi.fn(), updateChannelAction: vi.fn(), deleteChannelAction: vi.fn() }));
 vi.mock("@/components/whatsapp/pairing-dialog", () => ({ PairingDialog: () => null }));
-// The uploader talks to Supabase: stand in with one that is always busy
+// The uploader talks to Supabase: stand in with one that is always busy (when it has a store to upload to)
 vi.mock("@/components/forms/image-uploader", () => ({
-  ImageUploader: ({ onBusyChange }: { onBusyChange?: (busy: boolean) => void }) => {
-    React.useEffect(() => onBusyChange?.(true), [onBusyChange]);
+  ImageUploader: ({ storeId, onBusyChange }: { storeId: string | null; onBusyChange?: (busy: boolean) => void }) => {
+    React.useEffect(() => onBusyChange?.(storeId !== null), [storeId, onBusyChange]);
     return <div>enviando</div>;
   },
 }));
@@ -61,6 +61,34 @@ describe("product form", () => {
     expect(button).toHaveProperty("disabled", true);
     fireEvent.submit(button.closest("form") as HTMLFormElement);
     expect(createProductAction).not.toHaveBeenCalled();
+  });
+
+  it("offers existing brands and adds a suggested tag to the comma-separated field", async () => {
+    const facets = { brands: [{ name: "Dior", productCount: 2 }], tags: [{ name: "masculino", productCount: 3 }, { name: "amadeirado", productCount: 1 }] };
+    render(<ProductForm facets={facets} uploadStoreId={null} uploads={{ enabled: false, storageOrigin: null, isDev: false }} />);
+
+    const brand = screen.getByLabelText("Marca");
+    expect(brand.getAttribute("list")).toBe("brand-options");
+    expect([...document.querySelectorAll("#brand-options option")].map((option) => option.getAttribute("value"))).toEqual(["Dior"]);
+
+    const tags = screen.getByLabelText("Tags") as HTMLInputElement;
+    expect(tags.getAttribute("aria-describedby")).toBe("tags-hint");
+    await userEvent.type(tags, "Verão");
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar a tag masculino" }));
+    expect(tags.value).toBe("Verão, masculino");
+    expect(screen.queryByRole("button", { name: "Adicionar a tag masculino" })).toBeNull();
+  });
+
+  it("rejects too many tags before calling the action", async () => {
+    render(<ProductForm uploadStoreId={null} uploads={{ enabled: false, storageOrigin: null, isDev: false }} />);
+    await userEvent.type(screen.getByLabelText(/^SKU/), "P-1");
+    await userEvent.type(screen.getByLabelText(/^Nome/), "Perfume");
+    fireEvent.change(screen.getByLabelText("Tags"), { target: { value: Array.from({ length: 21 }, (_, i) => `t${i}`).join(", ") } });
+    await userEvent.click(screen.getByRole("button", { name: "Criar produto" }));
+
+    expect(await screen.findByText("Tags: no máximo 20 por produto.")).toBeTruthy();
+    expect(createProductAction).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Tags")).toHaveProperty("ariaInvalid", "true");
   });
 });
 

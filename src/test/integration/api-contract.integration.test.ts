@@ -127,6 +127,7 @@ import type {
   AdminTenantRow,
   AuditLog,
   Carrier,
+  CatalogFacets,
   Refund,
   ShipmentEvent,
   StoreTheme,
@@ -183,6 +184,7 @@ import {
   refundSchema,
   shipmentEventSchema,
   adminStoreProductSchema,
+  catalogFacetsSchema,
   agentSchema,
   billingOverviewSchema,
   channelSchema,
@@ -442,11 +444,11 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     const created = expectOk(
       await createProductAction(
         null,
-        fd({ sku, name: `Camiseta ${suffix}`, description: "Algodão", retailPriceCents: 10000, wholesalePriceCents: 8000, imageUrls: JSON.stringify(["https://cdn.exemplo.com.br/a.png"]) }),
+        fd({ sku, name: `Camiseta ${suffix}`, description: "Algodão", brand: `Marca  ${suffix}`, tags: "Masculino, amadeirado, masculino", retailPriceCents: 10000, wholesalePriceCents: 8000, imageUrls: JSON.stringify(["https://cdn.exemplo.com.br/a.png"]) }),
       ),
     );
     s.product = parse<Product>(productSchema, await products.get(tenantId(), idFrom(created.redirectTo)));
-    expect(s.product).toMatchObject({ sku, retailPriceCents: 10000, wholesalePriceCents: 8000, active: true, imageUrls: ["https://cdn.exemplo.com.br/a.png"] });
+    expect(s.product).toMatchObject({ sku, brand: `Marca ${suffix}`, tags: ["masculino", "amadeirado"], retailPriceCents: 10000, wholesalePriceCents: 8000, active: true, imageUrls: ["https://cdn.exemplo.com.br/a.png"] });
 
     const duplicate = expectFail(await createProductAction(null, fd({ sku, name: "Outra", retailPriceCents: 1, imageUrls: "[]" })));
     expect(duplicate.code).toBe("conflict");
@@ -456,11 +458,11 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     expectOk(
       await updateProductAction(
         null,
-        fd({ productId: s.product.id, sku, name: `Camiseta ${suffix} v2`, description: "", retailPriceCents: 10000, wholesalePriceCents: 8000, imageUrls: "[]", active: "on" }),
+        fd({ productId: s.product.id, sku, name: `Camiseta ${suffix} v2`, description: "", brand: `Marca ${suffix}`, tags: "masculino", retailPriceCents: 10000, wholesalePriceCents: 8000, imageUrls: "[]", active: "on" }),
       ),
     );
     s.product = parse<Product>(productSchema, await products.get(tenantId(), s.product.id));
-    expect(s.product).toMatchObject({ name: `Camiseta ${suffix} v2`, description: null, imageUrls: [] });
+    expect(s.product).toMatchObject({ name: `Camiseta ${suffix} v2`, description: null, brand: `Marca ${suffix}`, tags: ["masculino"], imageUrls: [] });
 
     const second = expectOk(await createProductAction(null, fd({ sku: `${sku}-B`, name: `Inativo ${suffix}`, retailPriceCents: 500, imageUrls: "[]" })));
     s.inactiveProduct = parse<Product>(productSchema, await products.get(tenantId(), idFrom(second.redirectTo)));
@@ -500,6 +502,18 @@ describe.skipIf(!enabled)("API contract (live)", () => {
 
     // The order form's product typeahead only offers active products
     expect((await searchProductsAction(suffix)).map((option) => option.id)).toEqual([s.product.id]);
+
+    // Brand (whole, any case) and tag filters, q over the brand, and the facets behind the form suggestions
+    const ids = async (params: Parameters<typeof products.list>[1]) => parseList<Product>(productSchema, (await products.list(tenantId(), params)).items).map((product) => product.id);
+    expect(await ids({ brand: `MARCA ${suffix}` })).toEqual([s.product.id]);
+    expect(await ids({ q: suffix, tags: ["masculino"] })).toEqual([s.product.id]);
+    expect(await ids({ q: suffix, tags: ["masculino", "amadeirado"] })).toEqual([]);
+    expect(await ids({ q: `marca ${suffix}` })).toEqual([s.product.id]);
+    expect(s.inactiveProduct).toMatchObject({ brand: null, tags: [] });
+    const facets = parse<CatalogFacets>(catalogFacetsSchema, await products.facets(tenantId()));
+    expect(facets.brands).toContainEqual({ name: `Marca ${suffix}`, productCount: 1 });
+    expect(facets.tags.map((tag) => tag.name)).toContain("masculino");
+    expect(facets.tags.map((tag) => tag.name)).not.toContain("amadeirado");
   });
 
   it("publishes the product to the store (visible, price override, position) and unpublishes it", async () => {

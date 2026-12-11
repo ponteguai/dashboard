@@ -22,6 +22,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Added
 
+- **Marca e tags de produto** (contrato da API: `brand` e `tags` no produto, filtros `brand`/`tag` em `GET /v1/products`,
+  `GET /v1/products/facets`). O formulário de produto ganhou **«Marca»** (com as marcas já usadas como sugestão, para manter a mesma
+  grafia) e **«Tags»** (separadas por vírgula; guardadas em minúsculas, sem repetição, até 20 de até 40 caracteres; as tags mais usadas
+  aparecem como botões para adicionar com um clique). A lista de produtos mostra a marca ao lado do SKU e até três tags por linha, a busca
+  também encontra pela marca e há filtros por marca e por tag (várias tags separadas por vírgula exigem todas) na URL (`?brand=&tag=`).
+  Uma API anterior, sem esses campos, é lida como "sem marca e sem tags" e sem sugestões.
+
 - **Limites de plano ampliados** (contrato da API: `limits` com `stores`, `members`, `channels`, `agents`, `aiRepliesPerMonth` e
   `designRunsPerMonth`, sempre as seis chaves, `null` = ilimitado; `usage` com `channels`, `agents`, `aiReplies` e `designRuns`; `monthlyPeriod`).
   `/settings/billing` mostra o uso de cada dimensão (com a data de renovação dos contadores mensais e aviso/upgrade ao atingir o limite) e os
