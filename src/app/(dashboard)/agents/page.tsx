@@ -69,10 +69,6 @@ export default async function AgentsPage() {
                       <dd className="inline">{toolsSummary(agent.enabledTools)}</dd>
                     </div>
                     <div>
-                      <dt className="inline font-medium text-foreground">Modelo: </dt>
-                      <dd className="inline">{agent.model ?? "padrão da plataforma"}</dd>
-                    </div>
-                    <div>
                       <dt className="inline font-medium text-foreground">Canais: </dt>
                       <dd className="inline">{used.length === 0 ? "nenhum" : used.map((channel) => channel.name).join(", ")}</dd>
                     </div>

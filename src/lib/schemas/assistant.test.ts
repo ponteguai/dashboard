@@ -30,24 +30,20 @@ describe("inviteSchema", () => {
 });
 
 describe("agent schemas", () => {
-  const base = { name: " Sofia ", systemPrompt: "Seja gentil.", model: "", temperature: "0,35", enabledTools: JSON.stringify(["search_catalog", "search_catalog", "create_order"]) };
+  const base = { name: " Sofia ", systemPrompt: "Seja gentil.", enabledTools: JSON.stringify(["search_catalog", "search_catalog", "create_order"]) };
 
-  it("parses name, prompt, temperature (comma decimals), tools (deduplicated) and the active checkbox", () => {
-    const parsed = parseForm(createAgentSchema, form({ ...base, active: "on" }));
+  it("parses name, prompt, tools (deduplicated) and the active checkbox; never model or temperature", () => {
+    const parsed = parseForm(createAgentSchema, form({ ...base, active: "on", model: "gpt-4o", temperature: "0.9" }));
     expect(parsed).toEqual({
       success: true,
-      data: { name: "Sofia", systemPrompt: "Seja gentil.", model: null, temperature: 0.35, enabledTools: ["search_catalog", "create_order"], active: true },
+      data: { name: "Sofia", systemPrompt: "Seja gentil.", enabledTools: ["search_catalog", "create_order"], active: true },
     });
     expect(parseForm(createAgentSchema, form(base))).toMatchObject({ success: true, data: { active: false } });
   });
 
-  it("enforces the API limits: prompt 8000, temperature 0..1, model format, known tools", () => {
+  it("enforces the API limits: prompt 8000, known tools", () => {
     expect(parseForm(createAgentSchema, form({ ...base, systemPrompt: "x".repeat(8001) })).success).toBe(false);
     expect(parseForm(createAgentSchema, form({ ...base, systemPrompt: "x".repeat(8000) })).success).toBe(true);
-    expect(parseForm(createAgentSchema, form({ ...base, temperature: "1.5" })).success).toBe(false);
-    expect(parseForm(createAgentSchema, form({ ...base, temperature: "abc" })).success).toBe(false);
-    expect(parseForm(createAgentSchema, form({ ...base, model: "gpt 4o" })).success).toBe(false);
-    expect(parseForm(createAgentSchema, form({ ...base, model: "gpt-4o-mini" })).success).toBe(true);
     expect(parseForm(createAgentSchema, form({ ...base, enabledTools: JSON.stringify(["rm_rf"]) })).success).toBe(false);
     expect(parseForm(createAgentSchema, form({ ...base, name: "" })).success).toBe(false);
   });

@@ -5,8 +5,6 @@ import type { StatusMeta } from "./status";
 // Limits enforced by the API (agent domain)
 export const AGENT_NAME_MAX = 100;
 export const AGENT_PROMPT_MAX = 8000;
-export const AGENT_MODEL_RE = /^[A-Za-z0-9._:/-]{1,100}$/;
-export const DEFAULT_TEMPERATURE = 0.3;
 export const STAFF_MESSAGE_MAX = 2000;
 export const MAX_AGENT_REPLIES_PER_HOUR = 30;
 
@@ -146,10 +144,4 @@ export function toolsSummary(tools: readonly AgentTool[]): string {
   if (tools.length === 0) return "Nenhuma ferramenta (só conversa)";
   if (tools.length === AGENT_TOOLS.length) return "Todas as ferramentas";
   return tools.map((tool) => TOOL_INFO[tool].label).join(", ");
-}
-
-export function temperatureLabel(value: number): string {
-  if (value <= 0.2) return "Mais objetivo";
-  if (value >= 0.7) return "Mais criativo";
-  return "Equilibrado";
 }

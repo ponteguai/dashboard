@@ -4,6 +4,15 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota
 [versionamento semântico](https://semver.org/lang/pt-BR/) quando passar a publicar versões.
 
+## [0.2.0] - 2026-12-11
+
+### Changed
+
+- **Agentes sem campos técnicos**: o formulário de criação e edição de agente não pede mais **modelo** nem
+  **temperatura**, e a lista de agentes não mostra o modelo. Agentes novos usam os padrões da plataforma (modelo padrão,
+  temperatura 0,3); a edição não envia esses campos, então valores já salvos (por exemplo, definidos pelo MCP) são
+  mantidos. Removidos `AGENT_MODEL_RE`, `DEFAULT_TEMPERATURE` e `temperatureLabel`.
+
 ## [0.1.0] - 2026-12-09
 
 ### Changed
