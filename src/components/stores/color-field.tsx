@@ -30,6 +30,7 @@ export function ColorField({ name, defaultValue, id, error }: { name: string; de
         spellCheck={false}
         autoCapitalize="none"
         aria-invalid={error || (value !== "" && !valid) ? true : undefined}
+        aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
         className="max-w-36 font-mono"
       />
       {value ? (

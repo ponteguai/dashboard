@@ -4,9 +4,11 @@ import { History, Search } from "lucide-react";
 import { AuditList } from "@/components/audit/audit-list";
 import { ExportCsvButton } from "@/components/audit/export-csv-button";
 import { NoPermission } from "@/components/layout/no-permission";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { FilterSubmitButton } from "@/components/layout/filter-submit-button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FilterForm } from "@/components/forms/filter-form";
 import { Input, Select } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
@@ -14,9 +16,15 @@ import { audit } from "@/lib/api/audit";
 import { stores } from "@/lib/api/stores";
 import { getSession } from "@/lib/auth/session";
 import { ACTOR_TYPE_LABELS, AUDIT_ACTION_GROUPS, AUDIT_ACTOR_TYPES, ENTITY_TYPE_LABELS, hasAuditFilters, parseAuditFilterForm, toAuditApiFilters } from "@/lib/domain/audit";
+import type { FilterRule } from "@/lib/domain/filters";
 import { buildHref, buildPageInfo, pageRequest, type SearchParams } from "@/lib/domain/pagination";
 
 export const metadata: Metadata = { title: "Atividade" };
+
+const ACTIVITY_FILTER_RULES: FilterRule[] = [
+  { kind: "pattern", field: "entityId", label: "ID da entidade", pattern: "[A-Za-z0-9._:\\-]{1,80}", message: "use apenas letras, números e . _ : -" },
+  { kind: "dateRange", from: "from", to: "to" },
+];
 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
@@ -41,7 +49,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       />
 
       <Card>
-        <form method="get" action="/activity" role="search" aria-label="Filtrar atividade" className="grid gap-3 border-b border-border p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <FilterForm rules={ACTIVITY_FILTER_RULES} action="/activity" role="search" aria-label="Filtrar atividade" className="grid gap-3 border-b border-border p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="action" className="mb-1 block text-xs font-medium text-muted-foreground">
               Tipo de ação
@@ -119,10 +127,10 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             <Input id="to" name="to" type="date" defaultValue={form.to} />
           </div>
           <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-4">
-            <Button type="submit" variant="secondary">
+            <FilterSubmitButton variant="secondary">
               <Search aria-hidden="true" />
               Filtrar
-            </Button>
+            </FilterSubmitButton>
             {filtered ? (
               <Link href="/activity" className={buttonVariants({ variant: "ghost" })}>
                 Limpar
@@ -130,7 +138,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             ) : null}
             <p className="ml-auto hidden text-xs text-muted-foreground sm:block">Datas em horário de Brasília. A exportação usa os mesmos filtros.</p>
           </div>
-        </form>
+        </FilterForm>
 
         {rows.length === 0 ? (
           <EmptyState

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Pencil, X } from "lucide-react";
+import { Check, Loader2, Pencil, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,13 +19,15 @@ interface SuggestionCardProps {
   storefrontBase: string | null;
   applied: boolean;
   applying: boolean;
+  /** Some suggestion is being applied: every card holds its actions so two designs are never saved at once. */
+  busy: boolean;
   onApply: () => void;
   onAdjust: () => void;
   onDiscard: () => void;
 }
 
 /** One AI proposal: name, why, palette, key choices, a lazy live preview and the three actions. */
-export function SuggestionCard({ index, suggestion, token, expired, storefrontBase, applied, applying, onApply, onAdjust, onDiscard }: SuggestionCardProps) {
+export function SuggestionCard({ index, suggestion, token, expired, storefrontBase, applied, applying, busy, onApply, onAdjust, onDiscard }: SuggestionCardProps) {
   const { theme } = suggestion;
 
   return (
@@ -59,17 +61,17 @@ export function SuggestionCard({ index, suggestion, token, expired, storefrontBa
         )}
       </CardContent>
       <CardFooter className="justify-between">
-        <Button variant="ghost" size="sm" onClick={onDiscard} disabled={applying}>
+        <Button variant="ghost" size="sm" onClick={onDiscard} disabled={busy}>
           <X aria-hidden="true" />
           Descartar
         </Button>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={onAdjust} disabled={applying}>
+          <Button variant="outline" size="sm" onClick={onAdjust} disabled={busy}>
             <Pencil aria-hidden="true" />
             Ajustar manualmente
           </Button>
-          <Button size="sm" onClick={onApply} disabled={applying || applied}>
-            <Check aria-hidden="true" />
+          <Button size="sm" onClick={onApply} disabled={busy || applied} aria-busy={applying}>
+            {applying ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Check aria-hidden="true" />}
             {applying ? "Aplicando…" : applied ? "Aplicado" : "Aplicar este design"}
           </Button>
         </div>

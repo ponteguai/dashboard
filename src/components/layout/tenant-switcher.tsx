@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { useRunAction } from "@/hooks/use-run-action";
 import { selectTenantAction } from "@/app/(dashboard)/actions";
 import { Select } from "@/components/ui/input";
@@ -26,14 +27,16 @@ export function TenantSwitcher({ tenants, activeTenantId }: TenantSwitcherProps)
   }
 
   return (
-    <div className="min-w-0">
+    <div className="flex min-w-0 items-center gap-2">
       <label htmlFor="tenant-switcher" className="sr-only">
         Empresa ativa
       </label>
+      {pending ? <Loader2 role="status" aria-label="Trocando de empresa" className="size-4 shrink-0 animate-spin text-muted-foreground" /> : null}
       <Select
         id="tenant-switcher"
         value={activeTenantId}
         disabled={pending}
+        aria-busy={pending}
         className="h-9 max-w-56"
         onChange={(event) => {
           const next = event.target.value;

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PackagePlus } from "lucide-react";
 import { addShipmentAction } from "@/app/(dashboard)/orders/actions";
 import { FormError } from "@/components/forms/form-error";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,11 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { useFormAction } from "@/hooks/use-form-action";
 import type { Carrier, ShippingAddress } from "@/lib/api/types";
 import { addressLabelText, cityLine, formatCep, streetLine } from "@/lib/domain/address";
+import { addShipmentSchema } from "@/lib/schemas/orders";
 import { ShipmentFields } from "./shipment-fields";
+
+const validateShipment = validateWith(addShipmentSchema);
+const OVER_MESSAGE = "Alguma quantidade está acima do que resta para enviar.";
 
 export interface ShippableItem {
   id: string;
@@ -42,7 +47,7 @@ export function AddShipmentForm({
 }) {
   const [open, setOpen] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
-  const form = useFormAction(addShipmentAction, {
+  const action = useFormAction(addShipmentAction, {
     successMessage: "Envio criado.",
     onSuccess: () => {
       setOpen(false);
@@ -55,8 +60,14 @@ export function AddShipmentForm({
     return /^\d+$/.test(raw) ? Number(raw) : 0;
   };
   const over = items.some((item) => qty(item) > item.remaining);
-  const selected = items.reduce((sum, item) => sum + qty(item), 0);
   const payload = JSON.stringify(items.map((item) => ({ orderItemId: item.id, quantity: qty(item) })).filter((entry) => entry.quantity > 0));
+
+  const form = useClientValidation(action, (formData) => {
+    const failure = validateShipment(formData);
+    if (!over) return failure;
+    return { ...(failure ?? { ok: false as const, error: "Revise os campos destacados e tente novamente." }), fieldErrors: { ...failure?.fieldErrors, items: OVER_MESSAGE } };
+  });
+  const itemsError = form.fieldError("items");
 
   if (!open) {
     return (
@@ -68,15 +79,31 @@ export function AddShipmentForm({
   }
 
   return (
-    <form onSubmit={form.onSubmit} noValidate aria-label="Novo envio">
+    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate aria-label="Novo envio">
       <Card className="border-primary/40">
         <CardHeader>
           <CardTitle>Novo envio (#{shipmentNumber})</CardTitle>
           <div className="flex gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setQuantities(Object.fromEntries(items.map((item) => [item.id, String(item.remaining)])))}>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={action.pending}
+              onClick={() => {
+                setQuantities(Object.fromEntries(items.map((item) => [item.id, String(item.remaining)])));
+                form.clearError("items");
+              }}
+            >
               Enviar tudo que resta
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setQuantities({})}>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={action.pending}
+              onClick={() => {
+                setQuantities({});
+                form.clearError("items");
+              }}
+            >
               Limpar
             </Button>
           </div>
@@ -85,7 +112,7 @@ export function AddShipmentForm({
           <input type="hidden" name="orderId" value={orderId} />
           <input type="hidden" name="items" value={payload} />
 
-          <fieldset>
+          <fieldset disabled={action.pending}>
             <legend className="mb-2 text-sm font-medium">Itens deste envio</legend>
             <ul className="divide-y divide-border rounded-lg border border-border">
               {items.map((item) => {
@@ -104,9 +131,13 @@ export function AddShipmentForm({
                         id={`ship-new-${item.id}`}
                         inputMode="numeric"
                         value={quantities[item.id] ?? "0"}
-                        aria-invalid={invalid ? true : undefined}
+                        aria-invalid={invalid || (itemsError && value > 0) ? true : undefined}
+                        aria-describedby={itemsError || invalid ? "ship-new-items-error" : undefined}
                         aria-label={`Quantidade de ${item.description}`}
-                        onChange={(event) => setQuantities((current) => ({ ...current, [item.id]: event.target.value }))}
+                        onChange={(event) => {
+                          setQuantities((current) => ({ ...current, [item.id]: event.target.value }));
+                          form.clearError("items");
+                        }}
                         className="text-right tabular-nums"
                       />
                     </div>
@@ -114,14 +145,9 @@ export function AddShipmentForm({
                 );
               })}
             </ul>
-            {over ? (
-              <p role="alert" className="mt-2 text-xs font-medium text-destructive">
-                Alguma quantidade está acima do que resta para enviar.
-              </p>
-            ) : null}
-            {form.fieldError("items") ? (
-              <p role="alert" className="mt-2 text-xs font-medium text-destructive">
-                {form.fieldError("items")}
+            {over || itemsError ? (
+              <p id="ship-new-items-error" role="alert" className="mt-2 text-xs font-medium text-destructive">
+                {over ? OVER_MESSAGE : itemsError}
               </p>
             ) : null}
           </fieldset>
@@ -148,10 +174,10 @@ export function AddShipmentForm({
           <FormError state={form.state} />
         </CardContent>
         <CardFooter>
-          <Button variant="ghost" onClick={() => setOpen(false)}>
+          <Button variant="ghost" disabled={action.pending} onClick={() => setOpen(false)}>
             Cancelar
           </Button>
-          <SubmitButton pending={form.pending} pendingLabel="Criando…" disabled={over || selected === 0}>
+          <SubmitButton pending={action.pending} pendingLabel="Criando…">
             Criar envio
           </SubmitButton>
         </CardFooter>

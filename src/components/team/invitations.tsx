@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MailPlus, Trash2 } from "lucide-react";
+import { Loader2, MailPlus, Trash2 } from "lucide-react";
 import { inviteMemberAction, revokeInvitationAction } from "@/app/(dashboard)/team/actions";
 import { FormError } from "@/components/forms/form-error";
 import { Alert } from "@/components/ui/alert";
@@ -16,16 +16,19 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useFormAction } from "@/hooks/use-form-action";
 import { useRunAction } from "@/hooks/use-run-action";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import type { Invitation, InviteRole, Role } from "@/lib/api/types";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { expiryLabel, invitableRoles, ROLE_DESCRIPTIONS } from "@/lib/domain/team";
 import { formatDateTime } from "@/lib/format/date";
+import { inviteSchema } from "@/lib/schemas/team";
 
 export function InviteForm({ actorRole }: { actorRole: Role }) {
   const roles = invitableRoles(actorRole);
   const [role, setRole] = useState<InviteRole>(roles.includes("operator") ? "operator" : (roles[0] ?? "support"));
-  const form = useFormAction(inviteMemberAction, { successMessage: "Convite criado." });
-  const invite = form.state?.ok ? form.state.invite : null;
+  const action = useFormAction(inviteMemberAction, { successMessage: "Convite criado." });
+  const form = useClientValidation(action, validateWith(inviteSchema));
+  const invite = action.state?.ok ? action.state.invite : null;
   const emailError = form.fieldError("email");
   const roleError = form.fieldError("role");
 
@@ -38,8 +41,8 @@ export function InviteForm({ actorRole }: { actorRole: Role }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <form onSubmit={form.onSubmit} noValidate className="grid gap-4 sm:grid-cols-[1fr_14rem_auto] sm:items-start">
-          <FormField label="E-mail" htmlFor="invite-email" error={emailError}>
+        <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate className="grid gap-4 sm:grid-cols-[1fr_14rem_auto] sm:items-start">
+          <FormField label="E-mail" htmlFor="invite-email" error={emailError} required>
             <Input {...fieldAria("invite-email", { error: emailError })} name="email" type="email" placeholder="pessoa@empresa.com.br" autoComplete="off" maxLength={254} required />
           </FormField>
           <FormField label="Função" htmlFor="invite-role" error={roleError} hint={ROLE_DESCRIPTIONS[role]}>
@@ -52,13 +55,13 @@ export function InviteForm({ actorRole }: { actorRole: Role }) {
             </Select>
           </FormField>
           <div className="sm:pt-[1.625rem]">
-            <SubmitButton pending={form.pending} pendingLabel="Convidando…">
+            <SubmitButton pending={action.pending} pendingLabel="Convidando…">
               <MailPlus aria-hidden="true" />
               Convidar
             </SubmitButton>
           </div>
         </form>
-        <FormError state={form.state} />
+        <FormError state={action.state} />
 
         {invite ? (
           <Alert tone="success" title={`Convite criado para ${invite.email}`}>
@@ -98,8 +101,8 @@ function InvitationRow({ invitation, now }: { invitation: Invitation; now: strin
         <span className="block text-xs text-muted-foreground">{formatDateTime(invitation.expiresAt)}</span>
       </TableCell>
       <TableCell className="text-right">
-        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={pending} onClick={() => setConfirmOpen(true)}>
-          <Trash2 aria-hidden="true" />
+        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={pending} aria-busy={pending} onClick={() => setConfirmOpen(true)}>
+          {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Trash2 aria-hidden="true" />}
           Revogar
         </Button>
         <ConfirmDialog

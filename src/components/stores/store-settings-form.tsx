@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { updateStoreAction } from "@/app/(dashboard)/stores/actions";
 import { FormError } from "@/components/forms/form-error";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormField, fieldAria } from "@/components/ui/form-field";
@@ -11,19 +13,24 @@ import { Switch } from "@/components/ui/switch";
 import { useFormAction } from "@/hooks/use-form-action";
 import type { Store } from "@/lib/api/types";
 import type { UploadsConfig } from "@/lib/domain/uploads";
+import { updateStoreSchema } from "@/lib/schemas/stores";
 import { ColorField } from "./color-field";
 import { LogoField } from "./logo-field";
 import { OriginsEditor } from "./origins-editor";
 import { SlugField } from "./slug-field";
 
+const validate = validateWith(updateStoreSchema);
+
 export function StoreSettingsForm({ store, readOnly, uploads }: { store: Store; readOnly: boolean; uploads: UploadsConfig }) {
-  const form = useFormAction(updateStoreAction, { successMessage: "Configurações salvas." });
+  const action = useFormAction(updateStoreAction, { successMessage: "Configurações salvas." });
+  const form = useClientValidation(action, validate);
+  const [logoUploading, setLogoUploading] = useState(false);
   const error = form.fieldError;
 
   return (
-    <form onSubmit={form.onSubmit} noValidate className="space-y-6">
+    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate className="space-y-6">
       <input type="hidden" name="storeId" value={store.id} />
-      <fieldset disabled={readOnly || form.pending} className="min-w-0 space-y-6">
+      <fieldset disabled={readOnly || action.pending} className="min-w-0 space-y-6">
         <Card>
           <CardHeader>
             <CardTitle>Identificação</CardTitle>
@@ -55,7 +62,7 @@ export function StoreSettingsForm({ store, readOnly, uploads }: { store: Store; 
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <p className="text-sm font-medium">Logo</p>
-              <LogoField storeId={store.id} defaultUrl={store.logoUrl} error={error("logoUrl")} uploads={uploads} />
+              <LogoField storeId={store.id} defaultUrl={store.logoUrl} error={error("logoUrl")} uploads={uploads} onUploadingChange={setLogoUploading} />
             </div>
             <FormField label="Cor principal" htmlFor="primaryColor" error={error("primaryColor")} hint="Formato #rrggbb.">
               <ColorField id="primaryColor" name="primaryColor" defaultValue={store.primaryColor} error={error("primaryColor")} />
@@ -114,7 +121,7 @@ export function StoreSettingsForm({ store, readOnly, uploads }: { store: Store; 
         <FormError state={form.state} />
         {!readOnly ? (
           <div className="flex justify-end">
-            <SubmitButton pending={form.pending} pendingLabel="Salvando…">
+            <SubmitButton pending={action.pending} pendingLabel="Salvando…" disabled={logoUploading} title={logoUploading ? "Aguarde o envio do logo terminar." : undefined}>
               Salvar configurações
             </SubmitButton>
           </div>

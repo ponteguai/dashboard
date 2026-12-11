@@ -1,12 +1,12 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Ban, RotateCcw } from "lucide-react";
+import { Ban, Loader2, RotateCcw } from "lucide-react";
 import { setTenantSuspensionAction } from "@/app/admin/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTrigger } from "@/components/ui/dialog";
-import { FormField } from "@/components/ui/form-field";
+import { FormField, fieldAria } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/input";
 import { useRunAction } from "@/hooks/use-run-action";
 import { checkSuspensionReason, SUSPENSION_REASON_MAX } from "@/lib/domain/admin";
@@ -65,7 +65,16 @@ export function TenantSuspension({ tenantId, tenantName, suspended }: TenantSusp
         {!confirming ? (
           <div className="space-y-4">
             <FormField label="Motivo" htmlFor={`${ids}-reason`} error={error ?? undefined} hint={`${reason.trim().length}/${SUSPENSION_REASON_MAX}`} required>
-              <Textarea id={`${ids}-reason`} value={reason} maxLength={SUSPENSION_REASON_MAX} rows={3} onChange={(event) => setReason(event.target.value)} aria-invalid={error ? true : undefined} />
+              <Textarea
+                {...fieldAria(`${ids}-reason`, { hint: true, error: error ?? undefined })}
+                value={reason}
+                maxLength={SUSPENSION_REASON_MAX}
+                rows={3}
+                onChange={(event) => {
+                  setReason(event.target.value);
+                  setError(null);
+                }}
+              />
             </FormField>
             <div className="flex justify-end gap-2">
               <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
@@ -95,7 +104,8 @@ export function TenantSuspension({ tenantId, tenantName, suspended }: TenantSusp
               <Button variant="outline" size="sm" disabled={pending} onClick={() => setConfirming(false)}>
                 Voltar
               </Button>
-              <Button size="sm" variant={suspended ? "default" : "destructive"} disabled={pending} onClick={submit}>
+              <Button size="sm" variant={suspended ? "default" : "destructive"} disabled={pending} aria-busy={pending} onClick={submit}>
+                {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
                 {pending ? "Enviando…" : verb}
               </Button>
             </div>

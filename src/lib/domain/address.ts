@@ -36,6 +36,60 @@ export function formatCep(value: string): string {
   return digits.length === 8 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : value;
 }
 
+/** What the CEP lookup Server Action answers (a typed result, never a thrown error). */
+export type CepLookupResult =
+  | { status: "found"; address: CepAddress }
+  | { status: "not_found" }
+  | { status: "invalid" }
+  | { status: "unavailable" };
+
+export interface CepAddress {
+  street: string | null;
+  neighborhood: string | null;
+  city: string;
+  state: string;
+}
+
+export type CepAutofillField = "street" | "neighborhood" | "city" | "state";
+export type CepAutofillValues = Record<CepAutofillField, string>;
+export type CepLookupStatus = "idle" | "loading" | CepLookupResult["status"];
+
+export const CEP_AUTOFILL_FIELDS: readonly CepAutofillField[] = ["street", "neighborhood", "city", "state"];
+const CEP_AUTOFILL_MAX: Record<CepAutofillField, number> = { street: 160, neighborhood: 80, city: 80, state: 2 };
+
+/**
+ * The address fields after a CEP lookup: what the person typed (`edited`, not blank) is kept as is; the other fields take
+ * the CEP's values (a whole-city CEP has no street/neighborhood: those are cleared, never left over from a previous CEP).
+ */
+export function cepAutofill(current: CepAutofillValues, edited: ReadonlySet<CepAutofillField>, address: CepAddress): CepAutofillValues {
+  const state = address.state.trim().toUpperCase();
+  const incoming: CepAutofillValues = {
+    street: address.street?.trim() ?? "",
+    neighborhood: address.neighborhood?.trim() ?? "",
+    city: address.city.trim(),
+    state: isValidUf(state) ? state : "",
+  };
+  const next = { ...current };
+  for (const field of CEP_AUTOFILL_FIELDS) if (!edited.has(field) || current[field].trim() === "") next[field] = incoming[field].slice(0, CEP_AUTOFILL_MAX[field]);
+  return next;
+}
+
+/** Text of the status line under the CEP field (announced with `aria-live`). */
+export function cepStatusMessage(status: CepLookupStatus): string {
+  switch (status) {
+    case "loading":
+      return "Buscando CEP…";
+    case "found":
+      return "Endereço preenchido pelo CEP. Confira os campos.";
+    case "not_found":
+      return "CEP não encontrado: preencha o endereço.";
+    case "unavailable":
+      return "Não foi possível buscar o CEP agora: preencha o endereço.";
+    default:
+      return "";
+  }
+}
+
 /** "Rua das Flores, 123 - Apto 4" */
 export function streetLine(address: Pick<ShippingAddress, "street" | "number" | "complement">): string {
   const base = `${address.street}, ${address.number}`;

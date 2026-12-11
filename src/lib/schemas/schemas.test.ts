@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseForm } from "@/lib/actions/form";
 import { addShipmentEventSchema, addShipmentSchema, createOrderSchema, paymentLinkSchema, updateShipmentSchema } from "./orders";
-import { createProductSchema, publishProductSchema, updateProductSchema } from "./products";
+import { createProductSchema, parseTagList, publishProductSchema, updateProductSchema } from "./products";
 import { createCustomerSchema, updateCustomerSchema } from "./customers";
 import { addDomainSchema, createStoreSchema, paymentCredentialsSchema, updateStoreSchema } from "./stores";
 
@@ -77,6 +77,14 @@ describe("product schemas", () => {
     if (!wholesale.success) expect(wholesale.failure.fieldErrors?.wholesalePriceCents).toMatch(/atacado/);
   });
 
+  it("leaves a blank SKU out on create (the API generates one), but requires it on update", () => {
+    const blank = parseForm(createProductSchema, form({ ...base, sku: "   " }));
+    expect(blank.success && blank.data.sku).toBeUndefined();
+    const given = parseForm(createProductSchema, form({ ...base, sku: " PERF-001 " }));
+    expect(given.success && given.data.sku).toBe("PERF-001");
+    expect(parseForm(updateProductSchema, form({ ...base, sku: "" })).success).toBe(false);
+  });
+
   it("rejects malformed JSON lists and invalid cents", () => {
     expect(parseForm(createProductSchema, form({ ...base, imageUrls: "{oops" })).success).toBe(false);
     expect(parseForm(createProductSchema, form({ ...base, retailPriceCents: "12,5" })).success).toBe(false);
@@ -85,9 +93,37 @@ describe("product schemas", () => {
 
   it("maps the active checkbox and clears blank optionals on update", () => {
     const on = parseForm(updateProductSchema, form({ ...base, description: "", active: "on" }));
-    expect(on.success && on.data).toMatchObject({ active: true, description: null, wholesalePriceCents: null });
+    expect(on.success && on.data).toMatchObject({ active: true, description: null, wholesalePriceCents: null, brand: null, tags: null });
     const off = parseForm(updateProductSchema, form({ ...base }));
     expect(off.success && off.data.active).toBe(false);
+  });
+
+  it("parses comma-separated tags like the API stores them: trimmed, lowercase, unique, no blanks", () => {
+    expect(parseTagList(" Masculino ,amadeirado,, MASCULINO , Eau  de   Parfum ,")).toEqual(["masculino", "amadeirado", "eau de parfum"]);
+    expect(parseTagList("   ")).toEqual([]);
+  });
+
+  it("sends brand and tags only when filled on create, and clears them with null on update", () => {
+    const filled = parseForm(createProductSchema, form({ ...base, brand: "  Yves   Saint Laurent ", tags: "Masculino, amadeirado" }));
+    expect(filled.success && filled.data).toMatchObject({ brand: "Yves Saint Laurent", tags: ["masculino", "amadeirado"] });
+    const blank = parseForm(createProductSchema, form({ ...base, brand: " ", tags: " , " }));
+    expect(blank.success && blank.data).toMatchObject({ brand: undefined, tags: undefined });
+    const cleared = parseForm(updateProductSchema, form({ ...base, brand: "", tags: "" }));
+    expect(cleared.success && cleared.data).toMatchObject({ brand: null, tags: null });
+  });
+
+  it("enforces the API limits for brand and tags", () => {
+    const error = (values: Record<string, string>) => {
+      const parsed = parseForm(createProductSchema, form({ ...base, ...values }));
+      return parsed.success ? null : parsed.failure.fieldErrors;
+    };
+    expect(error({ brand: "a".repeat(80) })).toBeNull();
+    expect(error({ brand: "a".repeat(81) })?.brand).toMatch(/Marca: use no máximo 80/);
+    expect(error({ tags: "b".repeat(40) })).toBeNull();
+    expect(error({ tags: `ok, ${"b".repeat(41)}` })?.tags).toMatch(/no máximo 40 caracteres/);
+    const twenty = Array.from({ length: 20 }, (_, i) => `t${i}`).join(",");
+    expect(error({ tags: `${twenty}, T0` })).toBeNull();
+    expect(error({ tags: `${twenty}, t20` })?.tags).toMatch(/no máximo 20 por produto/);
   });
 
   it("parses the store publication form", () => {

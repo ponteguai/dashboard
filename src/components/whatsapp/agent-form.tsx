@@ -13,9 +13,11 @@ import { Checkbox, Input, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/hooks/use-form-action";
 import { useRunAction } from "@/hooks/use-run-action";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import type { Agent, AgentTool, Channel } from "@/lib/api/types";
 import { AGENT_TOOLS } from "@/lib/api/types";
 import { AGENT_NAME_MAX, AGENT_PROMPT_MAX, DEFAULT_TEMPERATURE, normalizeTools, temperatureLabel, TOOL_INFO } from "@/lib/domain/assistant";
+import { createAgentSchema, updateAgentSchema } from "@/lib/schemas/assistant";
 import { cn } from "@/lib/utils";
 
 interface AgentFormProps {
@@ -27,7 +29,8 @@ interface AgentFormProps {
 
 export function AgentForm({ agent, channels = [], readOnly = false }: AgentFormProps) {
   const editing = Boolean(agent);
-  const form = useFormAction(editing ? updateAgentAction : createAgentAction, { successMessage: editing ? "Agente salvo." : undefined });
+  const action = useFormAction(editing ? updateAgentAction : createAgentAction, { successMessage: editing ? "Agente salvo." : undefined });
+  const form = useClientValidation(action, validateWith(editing ? updateAgentSchema : createAgentSchema));
   const { run, pending: deleting } = useRunAction();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [prompt, setPrompt] = useState(agent?.systemPrompt ?? "");
@@ -39,8 +42,8 @@ export function AgentForm({ agent, channels = [], readOnly = false }: AgentFormP
   const toggleTool = (tool: AgentTool, checked: boolean) => setTools((current) => normalizeTools(checked ? [...current, tool] : current.filter((entry) => entry !== tool)));
 
   return (
-    <form onSubmit={form.onSubmit} noValidate>
-      <fieldset disabled={readOnly || form.pending} className="min-w-0 space-y-6">
+    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate>
+      <fieldset disabled={readOnly || action.pending} className="min-w-0 space-y-6">
         {agent ? <input type="hidden" name="agentId" value={agent.id} /> : null}
         <input type="hidden" name="enabledTools" value={JSON.stringify(tools)} />
 
@@ -149,7 +152,7 @@ export function AgentForm({ agent, channels = [], readOnly = false }: AgentFormP
           </Card>
         ) : null}
 
-        <FormError state={form.state} />
+        <FormError state={action.state} />
         {!readOnly ? (
           <Card>
             <CardFooter className="justify-between">
@@ -161,7 +164,7 @@ export function AgentForm({ agent, channels = [], readOnly = false }: AgentFormP
               ) : (
                 <span />
               )}
-              <SubmitButton pending={form.pending} pendingLabel="Salvando…">
+              <SubmitButton pending={action.pending} pendingLabel="Salvando…">
                 {editing ? "Salvar alterações" : "Criar agente"}
               </SubmitButton>
             </CardFooter>

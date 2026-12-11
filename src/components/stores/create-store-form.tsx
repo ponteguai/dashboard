@@ -3,19 +3,24 @@
 import { Plus } from "lucide-react";
 import { createStoreAction } from "@/app/(dashboard)/stores/actions";
 import { FormError } from "@/components/forms/form-error";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormField, fieldAria } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/hooks/use-form-action";
+import { createStoreSchema } from "@/lib/schemas/stores";
 import { SlugField } from "./slug-field";
 
+const validate = validateWith(createStoreSchema);
+
 export function CreateStoreForm() {
-  const form = useFormAction(createStoreAction);
+  const action = useFormAction(createStoreAction);
+  const form = useClientValidation(action, validate);
   const nameError = form.fieldError("name");
 
   return (
-    <form onSubmit={form.onSubmit} noValidate>
+    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate>
       <Card>
         <CardHeader>
           <CardTitle>Nova loja</CardTitle>
@@ -30,7 +35,7 @@ export function CreateStoreForm() {
           </div>
         </CardContent>
         <CardFooter>
-          <SubmitButton pending={form.pending} pendingLabel="Criando…">
+          <SubmitButton pending={action.pending} pendingLabel="Criando…">
             <Plus aria-hidden="true" />
             Criar loja
           </SubmitButton>

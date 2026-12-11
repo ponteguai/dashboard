@@ -1,13 +1,13 @@
 "use client";
 
 import { useId, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck, Loader2 } from "lucide-react";
 import { resolveRefundAction } from "@/app/admin/refund-actions";
 import { Alert } from "@/components/ui/alert";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTrigger } from "@/components/ui/dialog";
-import { FormField } from "@/components/ui/form-field";
+import { FormField, fieldAria } from "@/components/ui/form-field";
 import { Checkbox, Textarea } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
 import type { ActionFailure } from "@/lib/actions/result";
@@ -118,7 +118,16 @@ export function ResolveRefundDialog({ refundId, orderReference, amountCents }: R
                 ))}
               </fieldset>
               <FormField label="Observação (obrigatória)" htmlFor={`${ids}-note`} error={noteError ?? undefined} hint={`O que você conferiu e onde. Fica na auditoria. ${note.trim().length}/${RESOLVE_NOTE_MAX}`} required>
-                <Textarea id={`${ids}-note`} value={note} maxLength={RESOLVE_NOTE_MAX} rows={3} onChange={(event) => setNote(event.target.value)} aria-invalid={noteError ? true : undefined} />
+                <Textarea
+                  {...fieldAria(`${ids}-note`, { hint: true, error: noteError ?? undefined })}
+                  value={note}
+                  maxLength={RESOLVE_NOTE_MAX}
+                  rows={3}
+                  onChange={(event) => {
+                    setNote(event.target.value);
+                    setNoteError(null);
+                  }}
+                />
               </FormField>
               <div className="flex justify-end gap-2">
                 <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
@@ -156,7 +165,8 @@ export function ResolveRefundDialog({ refundId, orderReference, amountCents }: R
                 <Button variant="outline" size="sm" disabled={pending} onClick={() => setStep("form")}>
                   Voltar
                 </Button>
-                <Button size="sm" variant={outcome === "succeeded" ? "default" : "destructive"} disabled={pending || !checked} onClick={submit}>
+                <Button size="sm" variant={outcome === "succeeded" ? "default" : "destructive"} disabled={pending || !checked} aria-busy={pending} onClick={submit}>
+                  {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
                   {pending ? "Enviando…" : outcome === "succeeded" ? "Confirmar: devolvido" : "Confirmar: não devolvido"}
                 </Button>
               </div>

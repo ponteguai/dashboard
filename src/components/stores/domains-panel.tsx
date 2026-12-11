@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Globe, RefreshCw, Trash2 } from "lucide-react";
 import { addDomainAction, removeDomainAction, verifyDomainAction } from "@/app/(dashboard)/stores/actions";
 import { FormError } from "@/components/forms/form-error";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import { Alert } from "@/components/ui/alert";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { useRunAction } from "@/hooks/use-run-action";
 import type { StoreDomain } from "@/lib/api/types";
 import { DOMAIN_KIND_HELP, PENDING_HINTS, isPendingForLong, statusReasonText } from "@/lib/domain/custom-domains";
 import { formatDateTime } from "@/lib/format/date";
+import { addDomainSchema } from "@/lib/schemas/stores";
 import { DnsRecords } from "./dns-instructions";
 
 const MAX_DOMAINS = 5;
@@ -31,8 +33,11 @@ function useClientNow(): number {
 function DomainItem({ storeId, domain, canManage, nowMs }: { storeId: string; domain: StoreDomain; canManage: boolean; nowMs: number }) {
   const { run, pending } = useRunAction();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // The remove dialog stays open while its action runs, so a pending action outside it is the verification
+  const verifying = pending && !confirmOpen;
   const reason = statusReasonText(domain.statusReason, domain.hostname);
   const hasInstructions = domain.dnsInstructions.length > 0;
+
 
   return (
     <li className="space-y-3 rounded-lg border border-border p-4">
@@ -44,9 +49,9 @@ function DomainItem({ storeId, domain, canManage, nowMs }: { storeId: string; do
         </div>
         {canManage ? (
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => verifyDomainAction(storeId, domain.id))}>
-              <RefreshCw aria-hidden="true" className={pending ? "animate-spin" : undefined} />
-              Verificar
+            <Button variant="outline" size="sm" disabled={pending} aria-busy={verifying} onClick={() => run(() => verifyDomainAction(storeId, domain.id))}>
+              <RefreshCw aria-hidden="true" className={verifying ? "animate-spin" : undefined} />
+              {verifying ? "Verificando…" : "Verificar"}
             </Button>
             <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={pending} onClick={() => setConfirmOpen(true)}>
               <Trash2 aria-hidden="true" />
@@ -128,8 +133,11 @@ function DomainItem({ storeId, domain, canManage, nowMs }: { storeId: string; do
 }
 
 
+const validate = validateWith(addDomainSchema);
+
 export function DomainsPanel({ storeId, domains, canManage, platformAddress = null }: { storeId: string; domains: StoreDomain[]; canManage: boolean; platformAddress?: string | null }) {
-  const form = useFormAction(addDomainAction, { resetOnSuccess: true });
+  const action = useFormAction(addDomainAction, { resetOnSuccess: true });
+  const form = useClientValidation(action, validate);
   const hostError = form.fieldError("hostname");
   const nowMs = useClientNow();
 
@@ -161,15 +169,15 @@ export function DomainsPanel({ storeId, domains, canManage, platformAddress = nu
       </Card>
 
       {canManage ? (
-        <form onSubmit={form.onSubmit} noValidate>
+        <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate>
           <Card>
             <CardHeader>
               <CardTitle>Adicionar domínio</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <input type="hidden" name="storeId" value={storeId} />
-              <FormField label="Domínio" htmlFor="hostname" error={hostError} hint="Só o domínio, sem https:// nem caminho. Ex.: www.exemplo.com.br">
-                <Input {...fieldAria("hostname", { hint: true, error: hostError })} name="hostname" placeholder="www.exemplo.com.br" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={domains.length >= MAX_DOMAINS} />
+              <FormField label="Domínio" htmlFor="hostname" error={hostError} hint="Só o domínio, sem https:// nem caminho. Ex.: www.exemplo.com.br" required>
+                <Input {...fieldAria("hostname", { hint: true, error: hostError })} name="hostname" placeholder="www.exemplo.com.br" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={domains.length >= MAX_DOMAINS || action.pending} />
               </FormField>
               <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
                 <li>{DOMAIN_KIND_HELP.subdomain}</li>
@@ -180,7 +188,7 @@ export function DomainsPanel({ storeId, domains, canManage, platformAddress = nu
               <FormError state={form.state} />
             </CardContent>
             <CardFooter>
-              <SubmitButton pending={form.pending} pendingLabel="Adicionando…" disabled={domains.length >= MAX_DOMAINS}>
+              <SubmitButton pending={action.pending} pendingLabel="Adicionando…" disabled={domains.length >= MAX_DOMAINS}>
                 Adicionar domínio
               </SubmitButton>
             </CardFooter>

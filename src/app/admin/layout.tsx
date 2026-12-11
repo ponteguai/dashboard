@@ -15,11 +15,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   await requireAdmin();
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background">
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:shadow">
         Pular para o conteúdo
       </a>
-      <header className="border-t-4 border-amber-500 bg-slate-900 text-white">
+      <header className="shrink-0 border-t-4 border-amber-500 bg-slate-900 text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
           <ShieldCheck aria-hidden="true" className="size-5 text-amber-400" />
           <div className="min-w-0 flex-1">
@@ -35,9 +35,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <AdminNav />
         </div>
       </header>
-      <main id="conteudo" className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">
-        {children}
-      </main>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <main id="conteudo" className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

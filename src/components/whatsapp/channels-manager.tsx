@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pencil, Plus, QrCode, Trash2 } from "lucide-react";
 import { createChannelAction, deleteChannelAction, updateChannelAction, type PairingData } from "@/app/(dashboard)/channels/actions";
 import { FormError } from "@/components/forms/form-error";
+import { usePendingReport } from "@/components/forms/use-pending-report";
 import { PairingDialog } from "@/components/whatsapp/pairing-dialog";
 import { Alert } from "@/components/ui/alert";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -16,9 +17,11 @@ import { Input, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/hooks/use-form-action";
 import { useRunAction } from "@/hooks/use-run-action";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import type { Channel, ChannelIntegration } from "@/lib/api/types";
 import { formatPhone, INTEGRATION_LABEL } from "@/lib/domain/assistant";
 import { formatDateTime } from "@/lib/format/date";
+import { createChannelSchema, updateChannelSchema } from "@/lib/schemas/assistant";
 import { MessageCircle } from "lucide-react";
 
 export interface AgentOption {
@@ -46,15 +49,27 @@ function AgentSelect({ id, agents, defaultValue, error }: { id: string; agents: 
   );
 }
 
-function CreateChannelForm({ stores, agents, onCreated }: { stores: StoreOption[]; agents: AgentOption[]; onCreated: (channel: Channel, pairing: PairingData) => void }) {
+function CreateChannelForm({
+  stores,
+  agents,
+  onCreated,
+  onPendingChange,
+}: {
+  stores: StoreOption[];
+  agents: AgentOption[];
+  onCreated: (channel: Channel, pairing: PairingData) => void;
+  onPendingChange: (pending: boolean) => void;
+}) {
   const [integration, setIntegration] = useState<ChannelIntegration>("baileys");
-  const form = useFormAction(createChannelAction, {
+  const action = useFormAction(createChannelAction, {
     onSuccess: (result) => onCreated(result.channel, { qrSrc: result.qrSrc, pairingCode: result.pairingCode }),
   });
+  usePendingReport(action.pending, onPendingChange);
+  const form = useClientValidation(action, validateWith(createChannelSchema));
   const error = form.fieldError;
 
   return (
-    <form onSubmit={form.onSubmit} noValidate className="space-y-4">
+    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate className="space-y-4">
       <FormField label="Nome do canal" htmlFor="channel-name" error={error("name")} hint="Só para você identificar, ex.: Atendimento Loja Centro." required>
         <Input {...fieldAria("channel-name", { hint: true, error: error("name") })} name="name" maxLength={100} required autoComplete="off" />
       </FormField>
@@ -90,9 +105,9 @@ function CreateChannelForm({ stores, agents, onCreated }: { stores: StoreOption[
       <FormField label="Agente" htmlFor="channel-agent" error={error("agentId")} hint="Pode ser definido ou trocado depois.">
         <AgentSelect id="channel-agent" agents={agents} error={error("agentId")} />
       </FormField>
-      <FormError state={form.state} />
+      <FormError state={action.state} />
       <div className="flex justify-end">
-        <SubmitButton pending={form.pending} pendingLabel="Criando…">
+        <SubmitButton pending={action.pending} pendingLabel="Criando…">
           Criar canal
         </SubmitButton>
       </div>
@@ -100,11 +115,13 @@ function CreateChannelForm({ stores, agents, onCreated }: { stores: StoreOption[
   );
 }
 
-function EditChannelForm({ channel, agents, onDone }: { channel: Channel; agents: AgentOption[]; onDone: () => void }) {
-  const form = useFormAction(updateChannelAction, { successMessage: "Canal atualizado.", onSuccess: onDone });
+function EditChannelForm({ channel, agents, onDone, onPendingChange }: { channel: Channel; agents: AgentOption[]; onDone: () => void; onPendingChange: (pending: boolean) => void }) {
+  const action = useFormAction(updateChannelAction, { successMessage: "Canal atualizado.", onSuccess: onDone });
+  usePendingReport(action.pending, onPendingChange);
+  const form = useClientValidation(action, validateWith(updateChannelSchema));
   const error = form.fieldError;
   return (
-    <form onSubmit={form.onSubmit} noValidate className="space-y-4">
+    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate className="space-y-4">
       <input type="hidden" name="channelId" value={channel.id} />
       <FormField label="Nome do canal" htmlFor="edit-name" error={error("name")} required>
         <Input {...fieldAria("edit-name", { error: error("name") })} name="name" defaultValue={channel.name} maxLength={100} required autoComplete="off" />
@@ -112,9 +129,9 @@ function EditChannelForm({ channel, agents, onDone }: { channel: Channel; agents
       <FormField label="Agente" htmlFor="edit-agent" error={error("agentId")} hint="Sem agente, as mensagens recebidas ficam para a equipe responder.">
         <AgentSelect id="edit-agent" agents={agents} defaultValue={channel.agentId} error={error("agentId")} />
       </FormField>
-      <FormError state={form.state} />
+      <FormError state={action.state} />
       <div className="flex justify-end">
-        <SubmitButton pending={form.pending} pendingLabel="Salvando…">
+        <SubmitButton pending={action.pending} pendingLabel="Salvando…">
           Salvar
         </SubmitButton>
       </div>
@@ -134,6 +151,7 @@ export function ChannelsManager({ channels, stores, agents, canManage }: Channel
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Channel | null>(null);
   const [deleting, setDeleting] = useState<Channel | null>(null);
+  const [formPending, setFormPending] = useState(false);
   const [pairing, setPairing] = useState<{ channel: Channel; initial: PairingData | null } | null>(null);
 
   const storeName = (id: string) => stores.find((store) => store.id === id)?.name ?? "Loja removida";
@@ -206,13 +224,14 @@ export function ChannelsManager({ channels, stores, agents, canManage }: Channel
         </ul>
       )}
 
-      <Dialog open={creating} onOpenChange={setCreating}>
+      <Dialog open={creating} onOpenChange={(open) => !formPending && setCreating(open)}>
         <DialogContent>
           <DialogHeader title="Novo canal de WhatsApp" description="Depois de criar, escaneie o QR code com o número que o agente vai usar." />
           {creating ? (
             <CreateChannelForm
               stores={stores}
               agents={agents}
+              onPendingChange={setFormPending}
               onCreated={(channel, initial) => {
                 setCreating(false);
                 setPairing({ channel, initial: channel.integration === "baileys" ? initial : null });
@@ -222,10 +241,10 @@ export function ChannelsManager({ channels, stores, agents, canManage }: Channel
         </DialogContent>
       </Dialog>
 
-      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+      <Dialog open={editing !== null} onOpenChange={(open) => !open && !formPending && setEditing(null)}>
         <DialogContent>
           <DialogHeader title="Editar canal" />
-          {editing ? <EditChannelForm key={editing.id} channel={editing} agents={agents} onDone={() => setEditing(null)} /> : null}
+          {editing ? <EditChannelForm key={editing.id} channel={editing} agents={agents} onPendingChange={setFormPending} onDone={() => setEditing(null)} /> : null}
         </DialogContent>
       </Dialog>
 

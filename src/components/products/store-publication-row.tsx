@@ -4,10 +4,11 @@ import { useState } from "react";
 import { Eye, EyeOff, Store as StoreIcon } from "lucide-react";
 import { publishProductAction, unpublishProductAction } from "@/app/(dashboard)/products/actions";
 import { FormError } from "@/components/forms/form-error";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { FormField } from "@/components/ui/form-field";
+import { FormField, fieldAria } from "@/components/ui/form-field";
 import { Checkbox, Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -15,6 +16,9 @@ import { useFormAction } from "@/hooks/use-form-action";
 import { useRunAction } from "@/hooks/use-run-action";
 import type { AdminStoreProduct } from "@/lib/api/types";
 import { formatBRL } from "@/lib/format/money";
+import { publishProductSchema } from "@/lib/schemas/products";
+
+const validatePublication = validateWith(publishProductSchema);
 
 interface Props {
   storeId: string;
@@ -30,7 +34,8 @@ interface Props {
 
 /** Publish / unpublish a product in one store, with visibility, price override and position. */
 export function StorePublicationRow({ storeId, storeName, productId, retailPriceCents, entry, canWrite, heading }: Props) {
-  const form = useFormAction(publishProductAction, { successMessage: entry ? "Publicação atualizada." : "Produto publicado na loja." });
+  const action = useFormAction(publishProductAction, { successMessage: entry ? "Publicação atualizada." : "Produto publicado na loja." });
+  const form = useClientValidation(action, validatePublication);
   const { run, pending: removing } = useRunAction();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const published = entry !== null;
@@ -59,7 +64,7 @@ export function StorePublicationRow({ storeId, storeName, productId, retailPrice
         {published ? <span className="text-sm text-muted-foreground">Preço na loja: {formatBRL(entry.effectivePriceCents)}</span> : null}
       </div>
 
-      <form onSubmit={form.onSubmit} noValidate className="grid gap-3 sm:grid-cols-[auto_1fr_7rem_auto] sm:items-end">
+      <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate className="grid gap-3 sm:grid-cols-[auto_1fr_7rem_auto] sm:items-end">
         <input type="hidden" name="storeId" value={storeId} />
         <input type="hidden" name="productId" value={productId} />
         <label className="flex h-10 items-center gap-2 text-sm">
@@ -67,13 +72,13 @@ export function StorePublicationRow({ storeId, storeName, productId, retailPrice
           Visível na loja
         </label>
         <FormField label="Preço nesta loja (opcional)" htmlFor={`price-${storeId}`} error={form.fieldError("priceCents")} hint={retailPriceCents === undefined ? "Vazio usa o preço de varejo do produto." : `Vazio usa o preço de varejo (${formatBRL(retailPriceCents)}).`}>
-          <MoneyInput id={`price-${storeId}`} name="priceCents" defaultCents={entry?.priceCents} disabled={!canWrite} />
+          <MoneyInput {...fieldAria(`price-${storeId}`, { hint: true, error: form.fieldError("priceCents") })} name="priceCents" defaultCents={entry?.priceCents} disabled={!canWrite} />
         </FormField>
         <FormField label="Posição" htmlFor={`position-${storeId}`} error={form.fieldError("position")}>
-          <Input id={`position-${storeId}`} name="position" inputMode="numeric" defaultValue={entry?.position ?? 0} disabled={!canWrite} />
+          <Input {...fieldAria(`position-${storeId}`, { error: form.fieldError("position") })} name="position" inputMode="numeric" defaultValue={entry?.position ?? 0} disabled={!canWrite} />
         </FormField>
         {canWrite ? (
-          <SubmitButton size="sm" pending={form.pending} pendingLabel="Salvando…">
+          <SubmitButton size="sm" pending={action.pending} pendingLabel="Salvando…">
             {published ? "Salvar" : "Publicar"}
           </SubmitButton>
         ) : null}

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MessagesSquare, Search } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { FilterSubmitButton } from "@/components/layout/filter-submit-button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/badge";
@@ -87,10 +88,10 @@ export default async function ConversationsPage({ searchParams }: { searchParams
             </Select>
           </div>
           <div className="flex gap-2">
-            <Button type="submit" variant="secondary">
+            <FilterSubmitButton variant="secondary">
               <Search aria-hidden="true" />
               Filtrar
-            </Button>
+            </FilterSubmitButton>
             {filtered ? (
               <Link href="/conversations" className={buttonVariants({ variant: "ghost" })}>
                 Limpar

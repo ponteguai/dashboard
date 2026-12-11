@@ -147,7 +147,8 @@ Os links enviados pela API (`/invite`, `/orders`, `/order-requests`, `/conversat
 
 `src/test/integration/api-contract.integration.test.ts` roda **os módulos reais** de `src/lib/api/*` e as **Server Actions**
 reais contra uma API em execução, como um cenário único e ordenado: onboarding → sessão (`/v1/me`, `getSession`) → loja
-(criar, PATCH de perfil/cor/contato/`allowedOrigins`, GET uma) → produto (criar, editar, listar com `q`/`active`, publicar) →
+(criar, PATCH de perfil/cor/contato/`allowedOrigins`, GET uma) → produto (criar e editar com marca/tags, listar com
+`q`/`active`/`brand`/`tag`, `/products/facets`, publicar) →
 cliente → pedido (itens do catálogo e avulsos, endereço de entrega, filtros, GET enriquecido, PATCH de endereço/notas,
 marcar pago, **dois envios** com transportadoras diferentes até `completed`, link de acompanhamento) → cancelamento num
 segundo pedido → pagamentos → domínios → credenciais de pagamento (segredo nunca devolvido; senha do webhook só uma vez) →
@@ -392,10 +393,18 @@ Back-office da equipe da plataforma, visualmente distinto (faixa escura "Adminis
 ### Endereço de entrega dos pedidos
 
 - `/orders/new` tem a seção opcional "Endereço de entrega" (sem endereço/retirada **ou** entrega). O destinatário começa
-  com o nome do cliente escolhido; CEP com máscara (`00000-000`), UF em lista; **sem consulta de CEP externa**. As regras
+  com o nome do cliente escolhido; CEP com máscara (`00000-000`), UF em lista. As regras
   são as de `parseShippingAddress` da API (`lib/schemas/address.ts`): CEP de 8 dígitos, UF válida, limites de tamanho,
   erros por campo em pt-BR. Erros `shippingAddress.<campo>` devolvidos pela API também viram erro no campo
   (`apiFieldErrors`).
+- **Busca de CEP** (criar pedido e editar endereço, ambos pelo `AddressSection`): ao completar 8 dígitos, o hook
+  `useCepAutofill` (`components/forms/`) espera 400 ms e chama a Server Action `lookupPostalCodeAction`, que valida o CEP,
+  exige usuário logado e consulta `GET /v1/public/postal-codes/{cep}` da API **pelo servidor** (a CSP não libera a API no
+  navegador; `lib/actions/postal-code.ts`). Rua, bairro, cidade e UF são preenchidos só nos campos que a pessoa não
+  digitou; ao trocar de CEP, os valores preenchidos antes são substituídos e os que o novo CEP não tem (CEP de cidade
+  inteira: rua/bairro nulos) são limpos (`cepAutofill`). Respostas de um CEP que já saiu do campo são ignoradas; o foco
+  vai para o número se ele estiver vazio. Status em `aria-live`: "Buscando CEP…", "CEP não encontrado: preencha o
+  endereço."; com o serviço fora do ar, nada é bloqueado.
 - `/orders/[id]` mostra o endereço formatado como etiqueta de envio, com "Copiar endereço" (`addressLabelText`), e um
   diálogo de edição (`PATCH /v1/orders/:id`: endereço e observações; "sem endereço" limpa). Pedidos cancelados ou
   concluídos mostram o botão desabilitado com a explicação. Ao criar um envio, o contato vem preenchido com o destinatário

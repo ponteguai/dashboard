@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { suggestDesignsAction, type SuggestionsResult } from "@/app/(dashboard)/stores/theme-actions";
 import { FormError } from "@/components/forms/form-error";
+import { useClientValidation } from "@/components/forms/use-client-validation";
 import { Alert } from "@/components/ui/alert";
 import { FormField, fieldAria } from "@/components/ui/form-field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/hooks/use-form-action";
-import { EXAMPLE_PROMPTS, PROMPT_MAX, progressMessage } from "@/lib/domain/design-ai";
+import { fail, type ActionFailure } from "@/lib/actions/result";
+import { EXAMPLE_PROMPTS, PROMPT_MAX, progressMessage, validateSuggestInput } from "@/lib/domain/design-ai";
 import { cn } from "@/lib/utils";
 import { ImageDropzone, type PreparedImage } from "./image-dropzone";
 
@@ -18,13 +20,33 @@ interface AiStudioFormProps {
   onResult: (result: SuggestionsResult) => void;
 }
 
+function validateSuggest(formData: FormData): ActionFailure | null {
+  const field = (name: string) => {
+    const value = formData.get(name);
+    return typeof value === "string" ? value : "";
+  };
+  const result = validateSuggestInput({
+    prompt: field("prompt"),
+    referenceUrl: field("referenceUrl"),
+    count: Number(field("count") || 3),
+    images: formData.getAll("images").filter((value): value is string => typeof value === "string" && value !== ""),
+  });
+  if (result.ok) return null;
+  // "Nothing to generate from" is shown on the description field, which is also what clears it when edited
+  const { _form: nothingToGenerate, ...fieldErrors } = result.fieldErrors;
+  if (nothingToGenerate) fieldErrors.prompt ??= nothingToGenerate;
+  return fail("Revise os campos destacados e tente novamente.", { fieldErrors });
+}
+
 export function AiStudioForm({ storeId, onResult }: AiStudioFormProps) {
   const [prompt, setPrompt] = useState("");
   const [images, setImages] = useState<PreparedImage[]>([]);
+  const [preparingImages, setPreparingImages] = useState(false);
   const [seconds, setSeconds] = useState(0);
-  const form = useFormAction(suggestDesignsAction, { onSuccess: (result) => onResult({ suggestions: result.suggestions, expiresAt: result.expiresAt, notes: result.notes }) });
+  const action = useFormAction(suggestDesignsAction, { onSuccess: (result) => onResult({ suggestions: result.suggestions, expiresAt: result.expiresAt, notes: result.notes }) });
+  const form = useClientValidation(action, validateSuggest);
   const errors = form.fieldError;
-  const pending = form.pending;
+  const pending = action.pending;
 
   // Counts the seconds while waiting; the interval callback is the only place that sets state
   useEffect(() => {
@@ -37,6 +59,7 @@ export function AiStudioForm({ storeId, onResult }: AiStudioFormProps) {
   return (
     <form
       noValidate
+      onChange={form.onChange}
       onSubmit={(event) => {
         setSeconds(0);
         form.onSubmit(event);
@@ -85,7 +108,7 @@ export function AiStudioForm({ storeId, onResult }: AiStudioFormProps) {
         </div>
       </FormField>
 
-      <ImageDropzone images={images} onChange={setImages} disabled={pending} error={errors("images")} />
+      <ImageDropzone images={images} onChange={setImages} onWorkingChange={setPreparingImages} disabled={pending} error={errors("images")} />
 
       <FormField
         label="Site de referência (opcional)"
@@ -110,7 +133,7 @@ export function AiStudioForm({ storeId, onResult }: AiStudioFormProps) {
       <FormError state={form.state} />
 
       <div className="flex flex-wrap items-center gap-4">
-        <SubmitButton pending={pending} pendingLabel="Gerando…" size="lg">
+        <SubmitButton pending={pending} pendingLabel="Gerando…" size="lg" disabled={preparingImages} title={preparingImages ? "Aguarde as imagens serem preparadas." : undefined}>
           <Sparkles aria-hidden="true" />
           Gerar sugestões
         </SubmitButton>

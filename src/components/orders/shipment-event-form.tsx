@@ -4,16 +4,21 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { addShipmentEventAction } from "@/app/(dashboard)/orders/actions";
 import { FormError } from "@/components/forms/form-error";
+import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import { Button } from "@/components/ui/button";
 import { FormField, fieldAria } from "@/components/ui/form-field";
 import { Checkbox, Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useFormAction } from "@/hooks/use-form-action";
+import { addShipmentEventSchema } from "@/lib/schemas/orders";
+
+const validateEvent = validateWith(addShipmentEventSchema);
 
 /** Adds a manual entry to the shipment timeline. It never changes the shipment status (use "Editar envio" for that). */
 export function ShipmentEventForm({ orderId, shipmentId }: { orderId: string; shipmentId: string }) {
   const [open, setOpen] = useState(false);
-  const form = useFormAction(addShipmentEventAction, { successMessage: "Evento adicionado à linha do tempo.", onSuccess: () => setOpen(false) });
+  const action = useFormAction(addShipmentEventAction, { successMessage: "Evento adicionado à linha do tempo.", onSuccess: () => setOpen(false) });
+  const form = useClientValidation(action, validateEvent);
   const id = (name: string) => `evt-${shipmentId}-${name}`;
   const error = form.fieldError;
 
@@ -27,7 +32,7 @@ export function ShipmentEventForm({ orderId, shipmentId }: { orderId: string; sh
   }
 
   return (
-    <form onSubmit={form.onSubmit} noValidate aria-label="Adicionar evento ao envio" className="space-y-3 rounded-lg border border-border p-3">
+    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate aria-label="Adicionar evento ao envio" className="space-y-3 rounded-lg border border-border p-3">
       <input type="hidden" name="orderId" value={orderId} />
       <input type="hidden" name="shipmentId" value={shipmentId} />
       <FormField label="O que aconteceu" htmlFor={id("description")} error={error("description")} required hint="Ex.: Objeto postado na agência, tentativa de entrega sem sucesso.">
@@ -50,10 +55,10 @@ export function ShipmentEventForm({ orderId, shipmentId }: { orderId: string; sh
       </label>
       <FormError state={form.state} />
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
+        <Button variant="ghost" size="sm" disabled={action.pending} onClick={() => setOpen(false)}>
           Cancelar
         </Button>
-        <SubmitButton size="sm" pending={form.pending} pendingLabel="Salvando…">
+        <SubmitButton size="sm" pending={action.pending} pendingLabel="Salvando…">
           Adicionar
         </SubmitButton>
       </div>

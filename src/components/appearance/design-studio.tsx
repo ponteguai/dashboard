@@ -49,7 +49,7 @@ export function DesignStudio({ storeId, aiEnabled, savedTheme, brandColor, store
   };
 
   function refreshPreviews() {
-    if (!results) return;
+    if (!results || refreshing) return;
     startRefreshing(async () => {
       try {
         const result = await refreshPreviewsAction(storeId, results.items.map((item) => item.suggestion.theme));
@@ -71,7 +71,7 @@ export function DesignStudio({ storeId, aiEnabled, savedTheme, brandColor, store
 
   function apply(index: number) {
     const item = results?.items[index];
-    if (!item) return;
+    if (!item || applying !== null) return;
     setApplying(index);
     startApplying(async () => {
       try {
@@ -165,6 +165,7 @@ export function DesignStudio({ storeId, aiEnabled, savedTheme, brandColor, store
                   storefrontBase={storefrontBase}
                   applied={applied === index}
                   applying={applying === index}
+                  busy={applying !== null}
                   onApply={() => apply(index)}
                   onAdjust={() => adjust(index)}
                   onDiscard={() => {

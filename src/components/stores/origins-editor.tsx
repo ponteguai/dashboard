@@ -11,10 +11,19 @@ const MAX_ORIGINS = 10;
 /** List editor for `allowedOrigins`. Posts a JSON list as `allowedOrigins`. */
 export function OriginsEditor({ defaultOrigins = [], error }: { defaultOrigins?: string[]; error?: string }) {
   const [origins, setOrigins] = useState<string[]>(defaultOrigins);
+  // The submitted message goes away once the list is edited
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
   const filled = origins.map((origin) => origin.trim()).filter(Boolean);
+  const hasInvalid = origins.some((origin) => origin.trim() !== "" && parseHttpsOrigin(origin) === null);
+  const shownError = error && error !== dismissedError ? error : undefined;
+
+  const edit = (update: (current: string[]) => string[]) => {
+    setDismissedError(error ?? null);
+    setOrigins(update);
+  };
 
   return (
-    <fieldset className="space-y-2" aria-describedby="origins-hint">
+    <fieldset className="space-y-2" aria-describedby={["origins-hint", hasInvalid ? "origins-invalid" : null, shownError ? "origins-error" : null].filter(Boolean).join(" ")}>
       <legend className="text-sm font-medium">Origens permitidas (frontend externo)</legend>
       <p id="origins-hint" className="text-xs text-muted-foreground">
         Se você hospeda o front da loja em outro endereço (por exemplo na Vercel), liste aqui a origem https dele para que o navegador possa chamar a API pública desta loja. Use só o endereço, sem caminho:{" "}
@@ -31,29 +40,30 @@ export function OriginsEditor({ defaultOrigins = [], error }: { defaultOrigins?:
                 value={origin}
                 inputMode="url"
                 placeholder="https://minha-loja.vercel.app"
-                aria-invalid={invalid ? true : undefined}
+                aria-invalid={invalid || shownError ? true : undefined}
+                aria-describedby={invalid ? "origins-invalid" : undefined}
                 autoCapitalize="none"
                 spellCheck={false}
-                onChange={(event) => setOrigins((current) => current.map((entry, position) => (position === index ? event.target.value : entry)))}
+                onChange={(event) => edit((current) => current.map((entry, position) => (position === index ? event.target.value : entry)))}
               />
-              <Button variant="ghost" size="icon-sm" aria-label={`Remover origem ${index + 1}`} onClick={() => setOrigins((current) => current.filter((_, position) => position !== index))}>
+              <Button variant="ghost" size="icon-sm" aria-label={`Remover origem ${index + 1}`} onClick={() => edit((current) => current.filter((_, position) => position !== index))}>
                 <Trash2 aria-hidden="true" />
               </Button>
             </li>
           );
         })}
       </ul>
-      {origins.some((origin) => origin.trim() !== "" && parseHttpsOrigin(origin) === null) ? (
-        <p role="alert" className="text-xs font-medium text-destructive">
+      {hasInvalid ? (
+        <p id="origins-invalid" role="alert" className="text-xs font-medium text-destructive">
           Cada origem deve começar com https:// e não ter caminho, parâmetros nem usuário.
         </p>
       ) : null}
-      {error ? (
-        <p role="alert" className="text-xs font-medium text-destructive">
-          {error}
+      {shownError ? (
+        <p id="origins-error" role="alert" className="text-xs font-medium text-destructive">
+          {shownError}
         </p>
       ) : null}
-      <Button variant="outline" size="sm" disabled={origins.length >= MAX_ORIGINS} onClick={() => setOrigins((current) => [...current, ""])}>
+      <Button variant="outline" size="sm" disabled={origins.length >= MAX_ORIGINS} onClick={() => edit((current) => [...current, ""])}>
         <Plus aria-hidden="true" />
         Adicionar origem
       </Button>

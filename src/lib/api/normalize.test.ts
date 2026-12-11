@@ -8,6 +8,7 @@ import { admin } from "./admin";
 import { isApiError } from "./errors";
 import { countOf, credentialModeOf, paymentsModeOf, testFlagOf } from "./normalize";
 import { orders } from "./orders";
+import { products } from "./products";
 import { stores } from "./stores";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -108,6 +109,35 @@ describe("API modules and the test mode fields", () => {
   });
 
   const storeBody = (over: Record<string, unknown> = {}) => ({ id: "s1", name: "Loja", slug: "loja", status: "active", ...over });
+
+  const productBody = (over: Record<string, unknown> = {}) => ({ id: "p1", sku: "P1", name: "Perfume", description: null, retailPriceCents: 100, ...over });
+
+  it("products.list sends brand and repeated tag filters and reads brand/tags (absent on an older API)", async () => {
+    fetchMock.mockResolvedValueOnce(json([productBody({ brand: "Dior", tags: ["masculino"] }), productBody({ id: "p2" })], 200, { "X-Total-Count": "2" }));
+    const page = await products.list("t1", { brand: "dior", tags: ["masculino", "amadeirado"], q: "" });
+    expect(urlOf().searchParams.get("brand")).toBe("dior");
+    expect(urlOf().searchParams.getAll("tag")).toEqual(["masculino", "amadeirado"]);
+    expect(urlOf().searchParams.has("q")).toBe(false);
+    expect(page.items.map(({ brand, tags }) => ({ brand, tags }))).toEqual([
+      { brand: "Dior", tags: ["masculino"] },
+      { brand: null, tags: [] },
+    ]);
+
+    fetchMock.mockResolvedValueOnce(json(productBody({ tags: "masculino" })));
+    await expect(products.get("t1", "p1")).rejects.toMatchObject({ code: "invalid_response" });
+  });
+
+  it("facets come from /products/facets; an API without the route just gives no suggestions", async () => {
+    const facets = { brands: [{ name: "Dior", productCount: 3 }], tags: [{ name: "masculino", productCount: 2 }] };
+    fetchMock.mockResolvedValueOnce(json(facets));
+    expect(await products.facetsOrEmpty("t1")).toEqual(facets);
+    expect(urlOf().pathname).toBe("/v1/products/facets");
+
+    fetchMock.mockResolvedValueOnce(json({ error: { code: "validation_error", message: "productId must be a UUID" } }, 400));
+    expect(await products.facetsOrEmpty("t1")).toEqual({ brands: [], tags: [] });
+    fetchMock.mockResolvedValueOnce(json({ error: { code: "forbidden", message: "nope" } }, 403));
+    await expect(products.facetsOrEmpty("t1")).rejects.toMatchObject({ status: 403 });
+  });
 
   it("stores carry paymentsMode; absent means none; junk is rejected", async () => {
     fetchMock.mockResolvedValueOnce(json([storeBody({ paymentsMode: "test" }), storeBody({ id: "s2" })]));

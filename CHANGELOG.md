@@ -6,7 +6,36 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [0.1.0] - 2026-12-09
 
+### Changed
+
+- **Casos que faltavam na revisão de formulários**: o formulário de produto segura o botão enquanto uma imagem está sendo enviada (também no Enter); os diálogos de criar/editar canal e de editar pedido não fecham com Esc, clique fora ou X enquanto o envio roda (`usePendingReport`); os filtros de Atividade e Auditoria (`FilterForm`) validam ID de empresa/entidade e o período antes de navegar e explicam o erro, em vez de o servidor descartar o filtro em silêncio.
+- **Testes de componente**: `jsdom` e `@testing-library/react` entram como dependências de desenvolvimento; `src/components/forms/interactions.test.tsx` cobre validação antes do envio, botão ocupado, bloqueio do diálogo e os filtros.
+
+- **Layout fixo**: o menu lateral e a barra superior do painel e da administração não rolam mais com a página; só a área de conteúdo rola (`h-dvh` no shell, contêiner de rolagem em volta do `<main>`). A pré-visualização fixa do editor de design usa `top-4`, já que a barra deixou de sobrepor o conteúdo.
+
+- **Formulários e ações**: todo formulário valida no navegador, antes de enviar, com os mesmos schemas zod das Server Actions (mensagens em
+  português por campo, foco no primeiro campo inválido, `aria-invalid`/`aria-describedby`); o hook é `useClientValidation` /
+  `validateWith` (`components/forms/use-client-validation.ts`). Toda ação mostra carregamento (botão desabilitado com spinner, sem envio
+  duplo, também em Enter e atalhos), inclusive filtros GET das listas (`SearchForm`, `FilterSubmitButton`), navegação por clique
+  (`LinkPending` na barra lateral, abas e paginação), upload de imagens, geração e aplicação de designs, cópia e tentativas após erro.
+  Confirmações usam o `ConfirmDialog` (agora com spinner), nunca `window.alert/confirm/prompt`; cancelar um envio também pede confirmação.
+
 ### Added
+
+- **Busca de CEP nos formulários de endereço** (contrato da API: `GET /v1/public/postal-codes/{postalCode}`,
+  `lookupPostalCode`): em novo pedido e no diálogo de edição do endereço do pedido, ao digitar os 8 dígitos do CEP
+  o painel consulta a API pelo servidor (só usuários logados) e preenche rua, bairro, cidade e UF, sem sobrescrever o que
+  foi digitado; ao trocar de CEP, valores preenchidos pelo CEP anterior são trocados ou limpos. O foco vai para o número.
+  Mensagens acessíveis "Buscando CEP…" e "CEP não encontrado: preencha o endereço."; se o serviço estiver fora do ar, o
+  endereço continua sendo digitado normalmente.
+- **SKU opcional ao criar produto**: deixado em branco, o campo não é enviado e a API gera um código a partir do nome
+  (ex.: `DIOR-SAUVAGE-EAU-7K3F`), exibido na página do produto após salvar. Na edição o SKU continua obrigatório.
+- **Marca e tags de produto** (contrato da API: `brand` e `tags` no produto, filtros `brand`/`tag` em `GET /v1/products`,
+  `GET /v1/products/facets`). O formulário de produto ganhou **«Marca»** (com as marcas já usadas como sugestão, para manter a mesma
+  grafia) e **«Tags»** (separadas por vírgula; guardadas em minúsculas, sem repetição, até 20 de até 40 caracteres; as tags mais usadas
+  aparecem como botões para adicionar com um clique). A lista de produtos mostra a marca ao lado do SKU e até três tags por linha, a busca
+  também encontra pela marca e há filtros por marca e por tag (várias tags separadas por vírgula exigem todas) na URL (`?brand=&tag=`).
+  Uma API anterior, sem esses campos, é lida como "sem marca e sem tags" e sem sugestões.
 
 - **Limites de plano ampliados** (contrato da API: `limits` com `stores`, `members`, `channels`, `agents`, `aiRepliesPerMonth` e
   `designRunsPerMonth`, sempre as seis chaves, `null` = ilimitado; `usage` com `channels`, `agents`, `aiReplies` e `designRuns`; `monthlyPeriod`).

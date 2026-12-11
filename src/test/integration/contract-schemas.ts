@@ -51,12 +51,17 @@ export const productSchema = z.object({
   sku: z.string(),
   name: z.string(),
   description: nullableString,
+  brand: nullableString,
+  tags: z.array(z.string()),
   retailPriceCents: cents,
   wholesalePriceCents: cents.nullable(),
   active: z.boolean(),
   imageUrls: z.array(z.string()),
   createdAt: iso,
 });
+
+const catalogFacetSchema = z.object({ name: z.string(), productCount: z.number().int().min(1) });
+export const catalogFacetsSchema = z.object({ brands: z.array(catalogFacetSchema), tags: z.array(catalogFacetSchema) });
 
 export const adminStoreProductSchema = z.object({
   productId: uuid,

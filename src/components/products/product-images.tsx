@@ -16,13 +16,15 @@ interface ProductImagesProps {
   /** Store used to request upload tickets (null when the tenant has no store yet). */
   storeId: string | null;
   uploads: UploadsConfig;
+  /** Reports whether an image is being uploaded, so the form can hold its submit button. */
+  onBusyChange?: (busy: boolean) => void;
 }
 
 /**
  * Product photos: upload (drag & drop / picker, reorder, remove) with the URL field kept as an advanced fallback.
  * Posts the final list as a JSON array in `imageUrls`; the first image is the main one.
  */
-export function ProductImages({ defaultUrls = [], error, storeId, uploads }: ProductImagesProps) {
+export function ProductImages({ defaultUrls = [], error, storeId, uploads, onBusyChange }: ProductImagesProps) {
   const [urls, setUrls] = useState<string[]>(defaultUrls);
   const [manual, setManual] = useState("");
   const [manualError, setManualError] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export function ProductImages({ defaultUrls = [], error, storeId, uploads }: Pro
     <fieldset className="space-y-3">
       <legend className="text-sm font-medium">Imagens</legend>
       <input type="hidden" name="imageUrls" value={JSON.stringify(urls)} />
-      <ImageUploader storeId={storeId} purpose="product" value={urls} onChange={setUrls} max={MAX_IMAGES} config={uploads} label="Imagens do produto" reorderable />
+      <ImageUploader storeId={storeId} purpose="product" value={urls} onChange={setUrls} max={MAX_IMAGES} config={uploads} label="Imagens do produto" reorderable onBusyChange={onBusyChange} />
       <p className="text-xs text-muted-foreground">
         {urls.length} de {MAX_IMAGES} · a primeira é a imagem principal
       </p>

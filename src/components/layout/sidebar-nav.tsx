@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Bot, CreditCard, History, Home, MessageCircle, MessagesSquare, Package, Plug, Radio, Sparkles, Store, Tag, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { badgeLabel, isActivePath, visibleNav, type NavBadges, type NavFlags, type NavIcon } from "@/lib/nav/items";
 import type { Role } from "@/lib/api/types";
+import { LinkPending } from "@/components/ui/link-pending";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
@@ -61,6 +62,7 @@ export function SidebarNav({ role, badges = {}, flags = {}, onNavigate }: Sideba
                   >
                     <Icon aria-hidden="true" className="size-4 shrink-0" />
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    <LinkPending className="size-3.5 shrink-0 animate-spin" />
                     {count ? (
                       <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.6875rem] font-semibold leading-5 text-primary-foreground">
                         {count}

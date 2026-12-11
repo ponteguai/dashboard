@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Building2, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { FilterSubmitButton } from "@/components/layout/filter-submit-button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -92,10 +93,10 @@ export default async function AdminTenantsPage({ searchParams }: { searchParams:
             <Input id="plan" name="plan" defaultValue={plan} placeholder="Plano (chave)" maxLength={40} />
           </div>
           <div className="flex gap-2">
-            <Button type="submit" variant="secondary">
+            <FilterSubmitButton variant="secondary">
               <Search aria-hidden="true" />
               Filtrar
-            </Button>
+            </FilterSubmitButton>
             {filtered ? (
               <Link href="/admin/tenants" className={buttonVariants({ variant: "ghost" })}>
                 Limpar

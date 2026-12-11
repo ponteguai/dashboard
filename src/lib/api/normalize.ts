@@ -6,6 +6,7 @@ import type {
   CredentialStatus,
   DashboardSummary,
   PaymentsMode,
+  Product,
   SaveCredentialsResult,
   Store,
 } from "./types";
@@ -43,6 +44,21 @@ export function countOf(value: unknown, field: string): number {
   if (typeof value === "number" && Number.isInteger(value) && value >= 0) return value;
   return invalid(field);
 }
+
+/** Product brand/tags (added by a newer API): absent means no brand and no tags. */
+export function brandOf(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value === "string") return value;
+  return invalid("brand");
+}
+
+export function tagsOf(value: unknown): string[] {
+  if (value === undefined) return [];
+  if (Array.isArray(value) && value.every((tag) => typeof tag === "string")) return value as string[];
+  return invalid("tags");
+}
+
+export const normalizeProduct = (product: Product): Product => ({ ...product, brand: brandOf(product.brand), tags: tagsOf(product.tags) });
 
 export const normalizeStore = <T extends Store>(store: T): T => ({ ...store, paymentsMode: paymentsModeOf(store.paymentsMode) });
 

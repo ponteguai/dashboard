@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { buttonVariants } from "./button";
+import { LinkPending } from "./link-pending";
 import { buildHref, DEFAULT_PAGE_SIZE, PAGE_SIZES, type PageInfo, type SearchParams } from "@/lib/domain/pagination";
 import { cn } from "@/lib/utils";
 
@@ -35,6 +36,7 @@ function Step({ href, disabled, children }: { href: string; disabled: boolean; c
   return (
     <Link href={href} className={className}>
       {children}
+      <LinkPending />
     </Link>
   );
 }
@@ -66,6 +68,7 @@ export function Pagination({ basePath, searchParams, info }: PaginationProps) {
                 className={cn("rounded-md px-2 py-1 font-medium hover:bg-muted", size === info.pageSize ? "bg-muted text-foreground" : "text-primary")}
               >
                 {size}
+                <LinkPending />
               </Link>
             ))}
           </div>
@@ -73,6 +76,7 @@ export function Pagination({ basePath, searchParams, info }: PaginationProps) {
         {info.outOfRange ? (
           <Link href={link(info.totalPages ?? 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>
             Ir para a última página
+            <LinkPending />
           </Link>
         ) : null}
         {multiPage ? (

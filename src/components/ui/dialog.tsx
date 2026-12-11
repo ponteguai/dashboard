@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { Button } from "./button";
 import { cn } from "@/lib/utils";
 
@@ -72,7 +72,8 @@ export function ConfirmDialog({
           <Button variant="outline" size="sm" disabled={pending} onClick={() => onOpenChange(false)}>
             {cancelLabel}
           </Button>
-          <Button variant={destructive ? "destructive" : "default"} size="sm" disabled={pending} onClick={onConfirm}>
+          <Button variant={destructive ? "destructive" : "default"} size="sm" disabled={pending} aria-busy={pending} onClick={onConfirm}>
+            {pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
             {confirmLabel}
           </Button>
         </div>

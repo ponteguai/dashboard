@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Loader2, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { previewThemeAction, saveThemeAction } from "@/app/(dashboard)/stores/theme-actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -148,7 +148,7 @@ export function ThemeEditor({ storeId, seed, savedTheme, storefrontBase, onResto
   const previewUrl = preview && storefrontBase && !expired ? withPreviewToken(storefrontBase, preview.token) : null;
 
   function save() {
-    if (!parsed.success) return;
+    if (!parsed.success || saving) return;
     const theme = parsed.theme;
     startSaving(async () => {
       try {
@@ -322,7 +322,7 @@ export function ThemeEditor({ storeId, seed, savedTheme, storefrontBase, onResto
           <CardFooter className="justify-between">
             <div className="flex items-center gap-2">
               {onRestore ? (
-                <Button variant="ghost" onClick={onRestore}>
+                <Button variant="ghost" disabled={saving} onClick={onRestore}>
                   <RotateCcw aria-hidden="true" />
                   Voltar ao design salvo
                 </Button>
@@ -330,8 +330,8 @@ export function ThemeEditor({ storeId, seed, savedTheme, storefrontBase, onResto
             </div>
             <div className="flex items-center gap-3">
               {!parsed.success ? <span className="text-xs text-destructive">Corrija os campos destacados para salvar.</span> : !changed ? <span className="text-xs text-muted-foreground">Sem alterações</span> : null}
-              <Button onClick={save} disabled={saving || !parsed.success || !changed}>
-                <Save aria-hidden="true" />
+              <Button onClick={save} disabled={saving || !parsed.success || !changed} aria-busy={saving}>
+                {saving ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Save aria-hidden="true" />}
                 {saving ? "Salvando…" : "Salvar design"}
               </Button>
             </div>
@@ -339,7 +339,7 @@ export function ThemeEditor({ storeId, seed, savedTheme, storefrontBase, onResto
         </Card>
       </div>
 
-      <aside className="xl:sticky xl:top-20 xl:self-start" aria-label="Pré-visualização do design em edição">
+      <aside className="xl:sticky xl:top-4 xl:self-start" aria-label="Pré-visualização do design em edição">
         <Card>
           <CardHeader>
             <CardTitle>Pré-visualização ao vivo</CardTitle>
