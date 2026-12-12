@@ -101,8 +101,21 @@ export default async function StorePage({ params, searchParams }: { params: Prom
 
 async function Settings({ store, tenantId, readOnly }: { store: Store; tenantId: string; readOnly: boolean }) {
   // The connected numbers are only a convenience for the contact phone: a failure to read them never blocks the form
-  const [channelList, agentList] = readOnly ? [[], []] : await Promise.all([channels.list(tenantId).catch(() => []), agents.list(tenantId).catch(() => [])]);
-  return <StoreSettingsForm key={JSON.stringify(store)} store={store} readOnly={readOnly} uploads={uploadsConfigFromEnv()} phoneSuggestions={contactPhoneSuggestions(store.id, channelList, agentList)} />;
+  const [channelList, agentList, domainList] = await Promise.all([
+    readOnly ? [] : channels.list(tenantId).catch(() => []),
+    readOnly ? [] : agents.list(tenantId).catch(() => []),
+    readOnly ? [] : stores.listDomains(tenantId, store.id).catch(() => []),
+  ]);
+  return (
+    <StoreSettingsForm
+      key={JSON.stringify(store)}
+      store={store}
+      readOnly={readOnly}
+      uploads={uploadsConfigFromEnv()}
+      phoneSuggestions={contactPhoneSuggestions(store.id, channelList, agentList)}
+      domains={domainList.map((domain) => domain.hostname)}
+    />
+  );
 }
 
 async function storeTestLevel(store: Store, tenantId: string): Promise<"none" | "test" | "strong"> {

@@ -28,7 +28,7 @@ export function OriginsEditor({ defaultOrigins = [], error }: { defaultOrigins?:
       <p id="origins-hint" className="text-xs text-muted-foreground">
         Se você hospeda o front da loja em outro endereço (por exemplo na Vercel), liste aqui a origem https dele. Use só o endereço, sem caminho:{" "}
         <code>https://minha-loja.vercel.app</code>. <code>localhost</code> já é sempre permitido. Máximo de {MAX_ORIGINS}.{" "}
-        <strong>A primeira origem é o endereço da loja:</strong> com ela, a plataforma deixa de exibir a loja (só mostra um aviso com o link) e os e-mails ao comprador apontam para ela. A loja não pode ter domínio personalizado ao mesmo tempo: remova os domínios antes de cadastrar origens.
+        <strong>A primeira origem é o endereço da loja:</strong> com ela, a plataforma deixa de exibir a loja (só mostra um aviso com o link) e os e-mails ao comprador apontam para ela. A loja não pode ter domínio personalizado ao mesmo tempo: ao salvar origens, os domínios personalizados da loja são removidos (você confirma antes).
       </p>
       <input type="hidden" name="allowedOrigins" value={JSON.stringify(filled)} />
       <ul className="space-y-2">

@@ -39,11 +39,20 @@ export async function updateStoreAction(_previous: unknown, formData: FormData):
   if (!id.success) return id.failure;
   const parsed = parseForm(updateStoreSchema, formData);
   if (!parsed.success) return parsed.failure;
+  // Set by the confirmation dialog: a store with an external frontend (allowed origins) cannot keep its custom domains
+  const removeDomains = formData.get("removeDomains") === "1" && parsed.data.allowedOrigins.length > 0;
 
   return withTenant("stores:manage", async ({ tenantId }) => {
+    let removed = 0;
+    if (removeDomains) {
+      for (const domain of await stores.listDomains(tenantId, id.data.storeId)) {
+        await stores.removeDomain(tenantId, id.data.storeId, domain.id);
+        removed += 1;
+      }
+    }
     await stores.update(tenantId, id.data.storeId, parsed.data);
     refreshStore(id.data.storeId);
-    return ok({ message: "Configurações salvas." });
+    return ok({ message: removed > 0 ? `Configurações salvas. ${removed === 1 ? "Domínio removido" : `${removed} domínios removidos`}.` : "Configurações salvas." });
   }, SLUG_CONFLICT);
 }
 
