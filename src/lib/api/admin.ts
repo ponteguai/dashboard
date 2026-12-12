@@ -7,13 +7,16 @@ import type {
   AdminFeePeriod,
   AdminOverview,
   AdminPlan,
+  AdminPlanGrant,
   AdminPlanPriceChange,
   AdminRefund,
   AdminResolvedRefund,
   AdminTenantDetail,
+  AdminTenantPlanGrants,
   AdminTenantRow,
   AuditLogFilters,
   CreatePlanInput,
+  GrantPlanInput,
   ResolveRefundInput,
   UpdatePlanInput,
 } from "./types";
@@ -80,4 +83,13 @@ export const admin = {
   archivePlan: (planId: string) => apiFetch<AdminPlan>(`/admin/billing/plans/${planId}/archive`, { method: "POST" }),
 
   unarchivePlan: (planId: string) => apiFetch<AdminPlan>(`/admin/billing/plans/${planId}/unarchive`, { method: "POST" }),
+
+  /** The tenant's active plan grant (plan given without Stripe) and the grant history, newest first. */
+  planGrants: (tenantId: string) => apiFetch<AdminTenantPlanGrants>(`/admin/tenants/${tenantId}/plan-grant`),
+
+  /** Replaces the tenant's current grant. The Stripe subscription, if any, is not touched. */
+  grantPlan: (tenantId: string, input: GrantPlanInput) => apiFetch<AdminPlanGrant>(`/admin/tenants/${tenantId}/plan-grant`, { method: "POST", body: input }),
+
+  /** Ends the active grant now: the tenant goes back to its subscription's plan or the default plan. */
+  revokePlanGrant: (tenantId: string) => apiFetch<AdminPlanGrant>(`/admin/tenants/${tenantId}/plan-grant/revoke`, { method: "POST" }),
 };

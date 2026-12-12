@@ -125,6 +125,7 @@ import type {
   AdminRefund,
   AdminResolvedRefund,
   AdminTenantDetail,
+  AdminTenantPlanGrants,
   AdminTenantRow,
   AuditLog,
   Carrier,
@@ -180,6 +181,7 @@ import {
   adminRefundSchema,
   adminResolvedRefundSchema,
   adminTenantDetailSchema,
+  adminTenantPlanGrantsSchema,
   adminTenantRowSchema,
   auditLogSchema,
   carrierSchema,
@@ -2244,6 +2246,10 @@ describe.skipIf(!enabled)("API contract (live)", () => {
       expect(gmvBars(detail.gmvByMonth).length).toBe(detail.gmvByMonth.length);
       expect((await apiError(admin.tenant(randomUUID()))).status).toBe(404);
       expect((await apiError(admin.tenant("not-a-uuid"))).status).toBe(400);
+      expect(detail.plan.source).toBe(detail.planGrant ? "grant" : detail.subscription ? detail.plan.source : "default");
+      const grants = parse<AdminTenantPlanGrants>(adminTenantPlanGrantsSchema, await admin.planGrants(tenantId()));
+      expect(grants.active?.id ?? null).toBe(detail.planGrant?.id ?? null);
+      expect((await apiError(admin.planGrants(randomUUID()))).status).toBe(404);
 
       const trail = await admin.auditLogs({ tenantId: tenantId(), action: "order.", limit: 5 });
       expect(parseList<AdminAuditLog>(adminAuditLogSchema, trail.items).every((entry) => entry.tenantId === tenantId())).toBe(true);

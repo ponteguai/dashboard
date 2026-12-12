@@ -390,6 +390,15 @@ Back-office da equipe da plataforma, visualmente distinto (faixa escura "Adminis
   cliente no Stripe. Arquivar/reativar com confirmação. O plano **padrão** (empresas sem assinatura paga) é editável, mas
   sem preço, teste nem arquivamento; `422 billing_not_configured` vira "O Stripe não está configurado: só o plano padrão
   pode ser editado.". Regras puras em `lib/domain/plans.ts`, formulários em `lib/schemas/admin-plans.ts`.
+- **Plano concedido** (card no detalhe da empresa; API `/v1/admin/tenants/:id/plan-grant` e `.../plan-grant/revoke`): dá
+  à empresa um plano ativo e não padrão **sem Stripe** (cortesia, parceria, testes), com motivo obrigatório (3–500
+  caracteres, auditado) e data de término opcional (vale até 23:59:59 do dia escolhido, horário de Brasília; no máximo 5
+  anos; em branco = até ser revogado). Uma nova concessão substitui a ativa; revogar pede confirmação. Mostra a concessão
+  ativa e o histórico (Ativa / Agendada / Expirada / Revogada). Enquanto ativa, a concessão decide o plano (limites)
+  antes da assinatura e do plano padrão; a assinatura no Stripe não é alterada. A lista de empresas mostra a origem do
+  plano (Concedido / Assinatura / Padrão) e o dono vê em `/settings/billing` "Plano concedido pela plataforma até
+  dd/mm/aaaa" (ou "sem data de término"). Regras puras em `lib/domain/plan-grants.ts`, formulário em
+  `lib/schemas/plan-grants.ts`.
 - **Reembolsos pendentes** (`/admin/refunds?status=pending|succeeded|failed`, com `X-Total-Count`): a fila dos reembolsos
   pelo gateway que o Pagar.me nunca confirmou (mais antigos primeiro; ver o link no detalhe da empresa). Cada item traz
   `resolvable` (pendente há mais de 15 min); os que ainda não podem mostram "Resolvível em N min". **Resolver** abre um

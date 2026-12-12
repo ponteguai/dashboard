@@ -238,6 +238,8 @@ export const billingOverviewSchema = z.object({
   enabled: z.boolean(),
   plans: z.array(planSchema).min(1),
   currentPlan: planSchema,
+  planSource: z.enum(["grant", "subscription", "default"]),
+  grant: z.object({ planKey: z.string(), startsAt: iso, expiresAt: iso.nullable() }).nullable(),
   subscription: z
     .object({
       status: z.enum(["none", "incomplete", "incomplete_expired", "trialing", "active", "past_due", "canceled", "unpaid", "paused"]),
@@ -487,6 +489,8 @@ export const adminTenantRowSchema = z.object({
   status: tenantStatus,
   planKey: z.string(),
   planName: z.string(),
+  planSource: z.enum(["grant", "subscription", "default"]),
+  grantExpiresAt: iso.nullable(),
   subscriptionStatus: z.string(),
   stores: z.number().int().min(0),
   members: z.number().int().min(0),
@@ -520,7 +524,10 @@ export const adminTenantDetailSchema = z.object({
     }),
   ),
   subscription: z.object({ status: z.string(), planKey: nullableString, currentPeriodEnd: iso.nullable(), cancelAtPeriodEnd: z.boolean() }).nullable(),
-  plan: z.object({ key: z.string(), name: z.string() }),
+  plan: z.object({ key: z.string(), name: z.string(), source: z.enum(["grant", "subscription", "default"]) }),
+  planGrant: z
+    .object({ id: uuid, planKey: z.string(), planName: z.string(), reason: z.string(), grantedBy: z.string(), startsAt: iso, expiresAt: iso.nullable(), createdAt: iso })
+    .nullable(),
   usage: z.object({
     stores: tenantUsage,
     members: tenantUsage,
@@ -535,6 +542,22 @@ export const adminTenantDetailSchema = z.object({
   aiJobs: z.record(z.string(), z.number().int().min(0)),
   recentAudit: z.array(adminAuditLogSchema),
 });
+
+export const adminPlanGrantSchema = z.object({
+  id: uuid,
+  planKey: z.string(),
+  planName: z.string(),
+  reason: z.string(),
+  grantedBy: z.string(),
+  startsAt: iso,
+  expiresAt: iso.nullable(),
+  revokedAt: iso.nullable(),
+  revokedBy: nullableString,
+  createdAt: iso,
+  status: z.enum(["scheduled", "active", "expired", "revoked"]),
+});
+
+export const adminTenantPlanGrantsSchema = z.object({ active: adminPlanGrantSchema.nullable(), history: z.array(adminPlanGrantSchema) });
 
 export const adminAiJobSchema = z.object({
   id: uuid,

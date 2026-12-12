@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AuditList } from "@/components/audit/audit-list";
 import { GmvChart } from "@/components/admin/gmv-chart";
+import { PlanGrantCard } from "@/components/admin/plan-grant-card";
 import { TenantSuspension } from "@/components/admin/tenant-suspension";
 import { Alert } from "@/components/ui/alert";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -14,6 +15,7 @@ import { admin } from "@/lib/api/admin";
 import { isApiError } from "@/lib/api/errors";
 import { aiJobStatusLabel, gmvBars, tenantStatusMeta } from "@/lib/domain/admin";
 import { PLAN_RESOURCES } from "@/lib/domain/billing";
+import { grantablePlans, grantUntilText, planSourceMeta, todayInBrazil } from "@/lib/domain/plan-grants";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import { statusMeta } from "@/lib/domain/status";
 import { PAYMENTS_MODE_META, testOrdersLabel } from "@/lib/domain/test-mode";
@@ -29,6 +31,12 @@ export default async function AdminTenantPage({ params }: { params: Promise<{ id
     throw error;
   });
   const { tenant, subscription, plan, usage } = detail;
+  const [grants, plans] = await Promise.all([
+    // An API before plan grants answers 404 here: the card says it could not load
+    admin.planGrants(id).catch((error: unknown) => (isApiError(error) && error.status === 404 ? null : Promise.reject(error))),
+    admin.plans().then((page) => grantablePlans(page.items)),
+  ]);
+  const source = planSourceMeta(plan.source);
   const suspended = tenant.status === "suspended";
   const status = tenantStatusMeta(tenant.status);
   const bars = gmvBars(detail.gmvByMonth);
@@ -59,7 +67,16 @@ export default async function AdminTenantPage({ params }: { params: Promise<{ id
             {subscription ? <StatusBadge kind="subscription" status={subscription.status} /> : <Badge>Sem assinatura</Badge>}
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <p className="text-lg font-semibold">{plan.name}</p>
+            <p className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+              {plan.name}
+              <Badge tone={source.tone}>{source.label}</Badge>
+            </p>
+            {detail.planGrant ? (
+              <p className="text-info">
+                Plano concedido pela plataforma {grantUntilText(detail.planGrant.expiresAt)}
+                {subscription ? ": vale no lugar da assinatura abaixo." : "."}
+              </p>
+            ) : null}
             {subscription ? (
               <>
                 <p className="text-muted-foreground">
@@ -69,7 +86,7 @@ export default async function AdminTenantPage({ params }: { params: Promise<{ id
                 {subscription.cancelAtPeriodEnd ? <p className="text-warning">Cancela no fim do período.</p> : null}
               </>
             ) : (
-              <p className="text-muted-foreground">Usa o plano padrão, sem assinatura no Stripe.</p>
+              <p className="text-muted-foreground">{detail.planGrant ? "Sem assinatura no Stripe." : "Usa o plano padrão, sem assinatura no Stripe."}</p>
             )}
           </CardContent>
         </Card>
@@ -90,6 +107,8 @@ export default async function AdminTenantPage({ params }: { params: Promise<{ id
             ))}
           </CardContent>
         </Card>
+
+        <PlanGrantCard tenantId={tenant.id} tenantName={tenant.name} grants={grants} plans={plans} today={todayInBrazil()} />
 
         <Card className="lg:col-span-2">
           <CardHeader>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CalendarClock, Check, Percent } from "lucide-react";
+import { CalendarClock, Check, Gift, Percent } from "lucide-react";
 import { CheckoutReturnBanner, PortalButton, SubscribeButton } from "@/components/billing/billing-actions";
 import { UsageMeter } from "@/components/billing/usage-meter";
 import { NoPermission } from "@/components/layout/no-permission";
@@ -14,6 +14,7 @@ import type { FeePeriod, PlanView } from "@/lib/api/types";
 import { getSession } from "@/lib/auth/session";
 import { canOpenPortal, canStartCheckout, FEE_KIND, feePercent, formatLimit, hasActiveSubscription, monthlyResetText, parseCheckoutReturn, PLAN_RESOURCES } from "@/lib/domain/billing";
 import type { SearchParams } from "@/lib/domain/pagination";
+import { grantedPlanText } from "@/lib/domain/plan-grants";
 import { isTenantSuspended } from "@/lib/domain/suspension";
 import { formatDate } from "@/lib/format/date";
 import { formatBRL } from "@/lib/format/money";
@@ -37,14 +38,14 @@ const feeColumns: Column<FeePeriod>[] = [
   { key: "status", header: "Status", cell: (fee) => <StatusBadge kind="fee" status={fee.status} /> },
 ];
 
-function PlanCard({ plan, current, overview }: { plan: PlanView; current: boolean; overview: Parameters<typeof canStartCheckout>[0] }) {
+function PlanCard({ plan, current, granted, overview }: { plan: PlanView; current: boolean; granted: boolean; overview: Parameters<typeof canStartCheckout>[0] }) {
   const checkout = canStartCheckout(overview);
   return (
     <Card className={current ? "border-primary ring-1 ring-primary" : undefined}>
       <CardHeader className="sm:flex-col sm:items-start">
         <div className="flex w-full items-center justify-between gap-2">
           <CardTitle>{plan.name}</CardTitle>
-          {current ? <Badge tone="success">Plano atual</Badge> : null}
+          {current ? <Badge tone={granted ? "info" : "success"}>{granted ? "Plano concedido" : "Plano atual"}</Badge> : null}
         </div>
         <p className="text-2xl font-semibold tabular-nums">
           {plan.monthlyPriceCents === 0 ? "Grátis" : formatBRL(plan.monthlyPriceCents)}
@@ -95,6 +96,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
   const { subscription, currentPlan, upcomingFee } = overview;
   const active = hasActiveSubscription(subscription);
+  const granted = overview.planSource === "grant";
 
   return (
     <>
@@ -123,9 +125,23 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               <p className="text-xl font-semibold">
                 {currentPlan.name}
                 <span className="ml-2 text-sm font-normal text-muted-foreground">
-                  {currentPlan.monthlyPriceCents === 0 ? "grátis" : `${formatBRL(currentPlan.monthlyPriceCents)}/mês`} · taxa de {feePercent(currentPlan.feeBps)} sobre o faturamento
+                  {granted
+                    ? "sem custo"
+                    : `${currentPlan.monthlyPriceCents === 0 ? "grátis" : `${formatBRL(currentPlan.monthlyPriceCents)}/mês`} · taxa de ${feePercent(currentPlan.feeBps)} sobre o faturamento`}
                 </span>
               </p>
+              {granted ? (
+                <p className="flex items-center gap-2 font-medium">
+                  <Gift aria-hidden="true" className="size-4 text-info" />
+                  {grantedPlanText(overview.grant?.expiresAt)}.
+                </p>
+              ) : null}
+              {granted ? (
+                <p className="text-muted-foreground">
+                  Sem cobrança no Stripe: não há mensalidade nem taxa sobre o faturamento por este plano.
+                  {active ? " Sua assinatura continua ativa e é cobrada normalmente; quando a concessão terminar, volta a valer o plano dela." : " Quando a concessão terminar, você volta ao plano padrão (ou ao plano que assinar)."}
+                </p>
+              ) : null}
               {subscription?.startedAt ? <p className="text-muted-foreground">Assinante desde {formatDate(subscription.startedAt)}.</p> : null}
               {subscription && active && subscription.currentPeriodEnd ? (
                 <p className="flex items-center gap-2">
@@ -141,7 +157,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   O Stripe está tentando cobrar novamente. Atualize o cartão pelo portal para manter o plano.
                 </Alert>
               ) : null}
-              {subscription && !active && subscription.status !== "none" ? (
+              {subscription && !active && subscription.status !== "none" && !granted ? (
                 <Alert tone="info">Sua assinatura não está ativa. Você está no plano padrão; assine um plano abaixo para voltar.</Alert>
               ) : null}
             </CardContent>
@@ -212,7 +228,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           </h2>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {overview.plans.map((plan) => (
-              <PlanCard key={plan.key} plan={plan} current={plan.key === currentPlan.key} overview={overview} />
+              <PlanCard key={plan.key} plan={plan} current={plan.key === currentPlan.key} granted={granted} overview={overview} />
             ))}
           </div>
         </section>

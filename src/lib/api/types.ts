@@ -612,7 +612,12 @@ export interface PlanView {
 export interface BillingOverview {
   enabled: boolean;
   plans: PlanView[];
+  /** The plan in force: an active plan grant first, then the subscription, then the default plan. */
   currentPlan: PlanView;
+  /** Where `currentPlan` comes from (absent on API versions before plan grants). */
+  planSource?: PlanSource;
+  /** The active plan grant (given by the platform, no payment), when it decides `currentPlan`. */
+  grant?: { planKey: string; startsAt: string; expiresAt: string | null } | null;
   subscription: {
     status: SubscriptionStatus;
     planKey: string | null;
@@ -810,12 +815,20 @@ export interface AdminOverview {
   feePeriodsOverdue: number;
 }
 
+/** Where a tenant's plan comes from: a platform grant (no payment), a Stripe subscription or the default plan. */
+export type PlanSource = "grant" | "subscription" | "default";
+
 export interface AdminTenantRow {
   id: string;
   name: string;
   status: TenantStatus;
+  /** The effective plan (grant, else subscription, else default). */
   planKey: string;
   planName: string;
+  /** Absent on API versions before plan grants. */
+  planSource?: PlanSource;
+  /** Expiry of the active plan grant; null without a grant or when it never expires. */
+  grantExpiresAt?: string | null;
   subscriptionStatus: string;
   stores: number;
   members: number;
@@ -838,7 +851,9 @@ export interface AdminTenantDetail {
     domains: Array<{ hostname: string; status: DomainStatus }>;
   }>;
   subscription: { status: string; planKey: string | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean } | null;
-  plan: { key: string; name: string };
+  plan: { key: string; name: string; source: PlanSource };
+  /** The active plan grant, when there is one. */
+  planGrant: { id: string; planKey: string; planName: string; reason: string; grantedBy: string; startsAt: string; expiresAt: string | null; createdAt: string } | null;
   usage: { [K in keyof PlanUsage]: { used: number; limit: number | null } };
   /** Live orders only. */
   gmvByMonth: Array<{ month: string; gmvCents: number; orders: number }>;
@@ -975,6 +990,40 @@ export interface AdminPlanPriceChange {
   subscribersOnRetiredPrices: number;
   /** `manual`: the new price must be added to the Stripe customer portal by hand. */
   portalSync: "done" | "manual";
+}
+
+export type PlanGrantStatus = "scheduled" | "active" | "expired" | "revoked";
+
+/** A plan the platform gave a tenant without Stripe (`/v1/admin/tenants/:id/plan-grant`). */
+export interface AdminPlanGrant {
+  id: string;
+  planKey: string;
+  /** The plan's current name. */
+  planName: string;
+  reason: string;
+  /** Clerk user id of the admin who granted it. */
+  grantedBy: string;
+  startsAt: string;
+  /** null = until revoked. */
+  expiresAt: string | null;
+  /** Also set when a newer grant replaced this one. */
+  revokedAt: string | null;
+  revokedBy: string | null;
+  createdAt: string;
+  status: PlanGrantStatus;
+}
+
+export interface AdminTenantPlanGrants {
+  active: AdminPlanGrant | null;
+  /** Newest first (at most 50), the active one included. */
+  history: AdminPlanGrant[];
+}
+
+/** `POST /v1/admin/tenants/:id/plan-grant`: `expiresAt` is an ISO date-time with a time zone (omit for no expiry). */
+export interface GrantPlanInput {
+  planKey: string;
+  reason: string;
+  expiresAt?: string;
 }
 
 // ---- AI access (authenticated MCP server)
