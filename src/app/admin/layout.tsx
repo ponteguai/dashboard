@@ -3,6 +3,7 @@ import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
 import { ShieldCheck } from "lucide-react";
 import { AdminNav } from "@/components/admin/admin-nav";
+import { AdminSearchBox } from "@/components/admin/admin-search-box";
 import { requireAdmin } from "@/lib/auth/admin";
 
 export const metadata: Metadata = { title: { default: "Administração da plataforma", template: "%s · Administração" } };
@@ -26,6 +27,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <p className="text-sm font-semibold">Administração da plataforma</p>
             <p className="text-xs text-slate-300">Área restrita. Aqui não existe empresa selecionada: nada age dentro de uma empresa e não há acesso em nome dela.</p>
           </div>
+          <AdminSearchBox />
           <Link href="/" className="rounded-md border border-slate-600 px-3 py-1.5 text-sm hover:bg-slate-800">
             Voltar ao painel
           </Link>

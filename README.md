@@ -377,7 +377,16 @@ Back-office da equipe da plataforma, visualmente distinto (faixa escura "Adminis
 - **Telas**: Visão geral, Empresas (busca, status, plano, paginação com total), Detalhe da empresa (perfil, membros, lojas
   e domínios, assinatura, uso x limites (as seis dimensões, com os contadores mensais), GMV por mês em barras acessíveis, tarefas de IA, atividade recente, **suspender /
   reativar** com motivo obrigatório e confirmação, auditado), Auditoria (todas as empresas), Tarefas de IA (`dead|failed`
-  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período) e **Planos**.
+  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período), **Planos** e **Busca**.
+- **Busca** (`/admin/search?q=`; API `GET /v1/admin/search`): a caixa "Loja, domínio, e-mail ou ID" no cabeçalho de toda
+  página do admin (formulário GET simples, funciona sem JavaScript) responde "quem é o dono da loja `teste`?". Procura, sem
+  diferenciar maiúsculas e por trecho, no nome da empresa e da loja, no slug (atual **ou antigo**), no domínio próprio, nas
+  origens permitidas (uma URL colada, como `https://casadelraro.vercel.app/x`, vale pelo host) e no e-mail/nome dos
+  membros; um ID colado acha a empresa, a loja ou o pedido. Os resultados vêm agrupados (Empresas, Lojas, Domínios e
+  origens, Membros, Pedidos), as correspondências exatas primeiro (selo "Exato"), até 20 por grupo, cada um com a empresa
+  (e a situação dela), a loja, o papel do membro ou a situação do domínio/pedido e o campo que bateu; todos levam ao
+  detalhe da empresa. Menos de 2 caracteres não chama a API ("Digite pelo menos 2 caracteres"). Regras puras em
+  `lib/domain/admin-search.ts`.
 - **Planos** (`/admin/plans`, `/admin/plans/new`, `/admin/plans/[id]`; API `/v1/admin/billing/plans`): lista por
   `sortOrder` com status (Ativo / Arquivado / Padrão), preço mensal atual, taxa em %, limites, teste e assinantes. O
   formulário recebe a taxa em percentual («2», «1,5» → `feeBps` = percentual × 100, de 0 a 100%), cada um dos seis limites
