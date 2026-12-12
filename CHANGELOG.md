@@ -8,6 +8,24 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Added
 
+- **Administração da plataforma (exige a API 0.4.0)**:
+  - **Plano concedido**: no detalhe da empresa, conceder um plano sem Stripe (cortesia), com motivo e data de término
+    opcional, ver o histórico e revogar; selo de origem do plano (Concedido / Assinatura / Padrão) na lista de empresas; na
+    assinatura da própria empresa, aviso "Plano concedido pela plataforma até dd/mm/aaaa".
+  - **Comunicados** (`/admin/announcements`): rascunho com assunto, mensagem e público (todas as empresas ativas, por plano
+    ou empresas específicas), pré-visualização, envio de teste para você e envio confirmado com o número de empresas e
+    e-mails, com progresso e falhas.
+  - **Excluir empresa**: "Zona de perigo" no detalhe da empresa, só para empresas suspensas, com confirmação pelo nome
+    exato, andamento por etapa e opção de retomar.
+  - **Saúde da plataforma** (`/admin/health`): situação de cada integração (configurada, último sucesso, último erro),
+    versões da API e do MCP, migrações, falhas de tarefas de IA e teste ao vivo do modelo de linguagem e do WhatsApp; a visão
+    geral mostra um aviso quando a plataforma não está operacional.
+  - **Canais de WhatsApp** (`/admin/channels`) de todas as empresas, com o motivo de atenção e filtros, e **Uso de IA**
+    (`/admin/ai-usage`): consumo mensal por empresa com barra do limite do plano (destaque a partir de 80% e 100%) e custo
+    estimado; a visão geral mostra quantos canais precisam de atenção.
+  - **Busca global** (`/admin/search`, caixa no cabeçalho do admin): empresas, lojas (slug atual ou antigo), domínios e
+    origens, membros (e-mail) e ids colados, com link para a empresa.
+  - O detalhe da empresa passa a mostrar o uso real de agentes, respostas de IA e design (antes sempre 0; correção na API).
 - **Ferramenta "Consultar catálogo" envia fotos**: a descrição passa a dizer que o agente também envia as fotos dos
   produtos quando o cliente pede (recurso da API 0.4.0, sem opção nova).
 - **Modelo de instruções para agentes novos**: o campo «Instruções (prompt)» de um agente novo já vem preenchido com um
