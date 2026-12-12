@@ -11,8 +11,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - **Monitoramento de erros com Sentry** (`@sentry/nextjs`, organização `ponteguai`, projeto `dashboard`), no mesmo padrão
   da API: servidor (Node.js e edge), navegador, `onRequestError` e as fronteiras de erro (`error.tsx`,
   `(dashboard)/error.tsx`, `admin/error.tsx`, `global-error.tsx`). Variáveis novas, todas opcionais e vazias por padrão
-  (sem DSN tudo é *no-op*): `SENTRY_DSN` e `NEXT_PUBLIC_SENTRY_DSN` (o do navegador é lido no build), `SENTRY_ENVIRONMENT` /
-  `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` (padrão 0) e `SENTRY_AUTH_TOKEN` (só no build, envia os
+  (sem DSN tudo é *no-op*): `NEXT_PUBLIC_SENTRY_DSN` e `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (um valor só para servidor, *edge* e navegador, lido no build),
+  `SENTRY_TRACES_SAMPLE_RATE` (padrão 0) e `SENTRY_AUTH_TOKEN` (só no build, envia os
   *source maps*; sem ele o build não muda). A *release* é a versão do `package.json`. Privacidade (LGPD): sem dados
   pessoais por padrão, sem *session replay*; *cookies*, `Authorization`, corpos de requisição e *query strings* são
   removidos e e-mail, CPF/CNPJ, CEP, telefone e tokens são mascarados antes do envio; só o id do usuário (Clerk) e o id da

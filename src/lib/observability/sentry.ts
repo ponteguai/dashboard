@@ -5,7 +5,7 @@ import { REDACTED, isSensitiveKey, redactDeep, redactHeaders, scrubString } from
 // worth reporting and what may leave the process. Nothing here imports the SDK at runtime, so it is safe in every runtime.
 
 export interface SentryEnv {
-  /** `SENTRY_DSN` (server/edge) or `NEXT_PUBLIC_SENTRY_DSN` (browser). Empty: Sentry is off. */
+  /** `NEXT_PUBLIC_SENTRY_DSN`, shared by the server, the edge and the browser. Empty: Sentry is off. */
   dsn?: string | undefined;
   environment?: string | undefined;
   /** `package.json` version, inlined at build time (`NEXT_PUBLIC_SENTRY_RELEASE`). */

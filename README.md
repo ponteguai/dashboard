@@ -41,9 +41,8 @@ commite chaves reais.
 | `NEXT_PUBLIC_STOREFRONT_ORDER_PATH` | (opcional, **build**) caminho da página do pedido; padrão `/pedido/{token}`. |
 | `NEXT_PUBLIC_STORAGE_ORIGIN` | (opcional, **build**) origem do armazenamento para onde o navegador envia imagens (Supabase: `https://<ref>.supabase.co`); entra no `connect-src`/`img-src` da CSP. Sem ela, em produção, só a URL manual de imagem fica disponível. Veja "Envio de imagens". |
 | `PORT`, `HOSTNAME` | Servidor `standalone`/Docker (padrões `3000` e `0.0.0.0` na imagem). |
-| `SENTRY_DSN` | (opcional, somente servidor, **execução**) DSN do projeto `dashboard` no Sentry (Node.js e edge). Vazio: Sentry desligado. Veja "Monitoramento de erros (Sentry)". |
-| `NEXT_PUBLIC_SENTRY_DSN` | (opcional, **build**) DSN usado pelo navegador (em geral o mesmo valor); o host de ingestão entra no `connect-src` da CSP. Vazio: nada é enviado do navegador. |
-| `SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | (opcional, execução / **build**) nome do ambiente no Sentry. Padrão: `NODE_ENV`. |
+| `NEXT_PUBLIC_SENTRY_DSN` | (opcional, **build**) DSN do projeto `dashboard` no Sentry, único para o servidor (Node.js e edge) e para o navegador; o host de ingestão entra no `connect-src` da CSP. Vazio: Sentry desligado. Veja "Monitoramento de erros (Sentry)". |
+| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | (opcional, **build**) nome do ambiente no Sentry (servidor e navegador). Padrão: `NODE_ENV`. |
 | `SENTRY_TRACES_SAMPLE_RATE` | (opcional, execução) fração (0 a 1) das requisições do servidor com *tracing*. Padrão `0` (o navegador nunca envia desempenho). |
 | `SENTRY_AUTH_TOKEN` | (opcional, só no **build**; nunca `NEXT_PUBLIC_`) envia os *source maps* ao Sentry (org `ponteguai`, projeto `dashboard`). Sem ele o build não toca no Sentry. |
 | `API_URL` + `TEST_BEARER_TOKEN` (+ `TEST_ADMIN_BEARER_TOKEN`, `TEST_FAKE_PAGARME_PORT`, `TEST_DATABASE_ADMIN_URL` + `TEST_PG_MODULE_DIR`, `TEST_MCP_URL`, `TEST_DESIGN_AI_PER_HOUR`, `TEST_UPLOADS_PER_STORE_PER_MINUTE`) | Só para `pnpm test:integration` (veja "Teste de contrato"). O painel **não** tem variável para administradores: quem é admin é decidido pela API (`PLATFORM_ADMIN_USER_IDS`). |
@@ -697,9 +696,9 @@ senha do webhook é mostrada uma única vez, logo após salvar, e não é guarda
 
 ### Monitoramento de erros (Sentry)
 
-`@sentry/nextjs` (organização `ponteguai`, projeto `dashboard`), com a mesma convenção da API (`SENTRY_DSN`,
-`SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`; *release* = `version` do `package.json`, a mesma no servidor e no
-navegador). **Sem DSN tudo é *no-op*** (desenvolvimento, testes, CI): o SDK nem é inicializado.
+`@sentry/nextjs` (organização `ponteguai`, projeto `dashboard`), com a mesma ideia da API (DSN, ambiente e
+`SENTRY_TRACES_SAMPLE_RATE`; aqui o DSN e o ambiente são os `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, um
+valor só para servidor, *edge* e navegador; *release* = `version` do `package.json`, a mesma nos dois lados). **Sem DSN tudo é *no-op*** (desenvolvimento, testes, CI): o SDK nem é inicializado.
 
 - **Onde**: `src/instrumentation.ts` (`register` + `onRequestError`), `src/sentry.server.config.ts`,
   `src/sentry.edge.config.ts`, `src/instrumentation-client.ts` (navegador) e `withSentryConfig` em `next.config.ts`
@@ -781,8 +780,8 @@ funcionando como alternativa.
    | `NEXT_PUBLIC_STOREFRONT_URL` | build | URL da vitrine na plataforma (ex.: `https://ponteguai.com.br`) |
    | `NEXT_PUBLIC_STOREFRONT_ORDER_PATH` | build (opcional) | `/pedido/{token}` |
    | `NEXT_PUBLIC_STORAGE_ORIGIN` | build (opcional) | `https://<ref>.supabase.co` (origem do envio de imagens; entra na CSP) |
-   | `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | build (opcional) | DSN do projeto `dashboard` e nome do ambiente (ex.: `production`, `preview`); o host do DSN entra na CSP |
-   | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` | execução (opcional) | mesmo DSN, ambiente e `0` (sem *tracing*) |
+   | `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | build (opcional) | DSN do projeto `dashboard` e nome do ambiente (ex.: `production`); valem para servidor, *edge* e navegador, e o host do DSN entra na CSP. Mudar exige novo deploy |
+   | `SENTRY_TRACES_SAMPLE_RATE` | execução (opcional) | `0` (sem *tracing*) |
    | `SENTRY_AUTH_TOKEN` | build (opcional) | token de *source maps* (escopos `project:releases` e `org:read`); marque como *Sensitive* e só no ambiente de build |
    | `NEXT_PUBLIC_CLERK_SIGN_IN_URL` e demais `NEXT_PUBLIC_CLERK_*` | build (opcional) | só se mudar os padrões do `.env.example` |
    | `API_URL` | execução (servidor) | URL pública da API na VPS (`https://api.ponteguai.com.br`) |
@@ -831,7 +830,7 @@ docker run -d -p 3000:3000 `
 - **`NEXT_PUBLIC_*` são argumentos de *build*** (`--build-arg`, a mesma lista da tabela da Vercel acima); mudar um exige
   reconstruir a imagem. **`API_URL` e `CLERK_SECRET_KEY` são de execução** (`docker run -e`) e nunca entram na imagem (o
   build usa uma chave *dummy* só para inicializar o Next). Sentry: `--build-arg NEXT_PUBLIC_SENTRY_DSN=...` (e
-  `NEXT_PUBLIC_SENTRY_ENVIRONMENT`) no build; `-e SENTRY_DSN=...` na execução; o `SENTRY_AUTH_TOKEN` (opcional, *source
+  `NEXT_PUBLIC_SENTRY_ENVIRONMENT`) no build, que vale para servidor e navegador; o `SENTRY_AUTH_TOKEN` (opcional, *source
   maps*) vai como segredo do BuildKit, que não entra em nenhuma camada:
   `docker build --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN ...`.
 - Imagem multi-stage (`deps` → `build` → `runner`) com `output: 'standalone'`, `NODE_ENV=production`, usuário não-root

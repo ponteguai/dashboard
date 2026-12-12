@@ -46,5 +46,5 @@ USER nextjs
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-# Runtime variables (not baked in): API_URL, CLERK_SECRET_KEY, and optionally SENTRY_DSN, SENTRY_ENVIRONMENT, SENTRY_TRACES_SAMPLE_RATE
+# Runtime variables (not baked in): API_URL, CLERK_SECRET_KEY, and optionally SENTRY_TRACES_SAMPLE_RATE. The Sentry DSN and environment are NEXT_PUBLIC_* build args.
 CMD ["node", "server.js"]
