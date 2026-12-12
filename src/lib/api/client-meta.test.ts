@@ -68,6 +68,22 @@ describe("client helpers for refunds, exports and the back-office", () => {
     expect((await orders.createRefund("t1", "o1", { amountCents: 500, reason: "fraud", manual: true }, "refund-key-12345")).replayed).toBe(true);
   });
 
+  it("announcements: creates with the Idempotency-Key, sends the confirmed count and reports a replay", async () => {
+    const announcement = { id: "a1", status: "draft" };
+    fetchMock.mockImplementationOnce(async () => json(announcement, 201));
+    await admin.createAnnouncement({ subject: "Manutenção", body: "Domingo", audience: "all_active" }, "announcement-key-1");
+    expect(urlOf()).toBe("http://api.test/v1/admin/announcements");
+    expect(headersOf()).toMatchObject({ "Idempotency-Key": "announcement-key-1" });
+    expect(headersOf()).not.toHaveProperty("x-tenant-id");
+
+    fetchMock.mockImplementationOnce(async () => json({ ...announcement, status: "sending" }, 200));
+    expect(await admin.sendAnnouncement("a1", 12)).toEqual({ announcement: { ...announcement, status: "sending" }, replayed: false });
+    expect(urlOf(1)).toBe("http://api.test/v1/admin/announcements/a1/send");
+    expect((fetchMock.mock.calls[1] as [string, RequestInit])[1].body).toBe('{"expectedRecipients":12}');
+
+    fetchMock.mockImplementationOnce(async () => json({ ...announcement, status: "sent" }, 200, { "Idempotent-Replayed": "true" }));
+    expect((await admin.sendAnnouncement("a1", 12)).replayed).toBe(true);
+  });
   it("lists the refund queue with the total and resolves with a replay flag, never sending a tenant header", async () => {
     fetchMock.mockImplementation(async () => json([{ id: "r1", resolvable: true }], 200, { "X-Total-Count": "3" }));
     expect(await admin.refunds({ status: "pending", limit: 26, offset: 0 })).toEqual({ items: [{ id: "r1", resolvable: true }], total: 3 });
