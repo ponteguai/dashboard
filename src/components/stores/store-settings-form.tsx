@@ -12,6 +12,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Switch } from "@/components/ui/switch";
 import { useFormAction } from "@/hooks/use-form-action";
 import type { Store } from "@/lib/api/types";
+import type { PhoneSuggestion } from "@/lib/domain/assistant";
 import type { UploadsConfig } from "@/lib/domain/uploads";
 import { updateStoreSchema } from "@/lib/schemas/stores";
 import { ColorField } from "./color-field";
@@ -21,11 +22,14 @@ import { SlugField } from "./slug-field";
 
 const validate = validateWith(updateStoreSchema);
 
-export function StoreSettingsForm({ store, readOnly, uploads }: { store: Store; readOnly: boolean; uploads: UploadsConfig }) {
+export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions = [] }: { store: Store; readOnly: boolean; uploads: UploadsConfig; phoneSuggestions?: PhoneSuggestion[] }) {
   const action = useFormAction(updateStoreAction, { successMessage: "Configurações salvas." });
   const form = useClientValidation(action, validate);
   const [logoUploading, setLogoUploading] = useState(false);
+  const [contactPhone, setContactPhone] = useState(store.contactPhone ?? "");
   const error = form.fieldError;
+  const digits = (value: string) => value.replace(/\D/g, "");
+  const offered = phoneSuggestions.filter((suggestion) => digits(suggestion.phone) !== digits(contactPhone));
 
   return (
     <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate className="space-y-6">
@@ -77,7 +81,34 @@ export function StoreSettingsForm({ store, readOnly, uploads }: { store: Store; 
               <Input {...fieldAria("contactEmail", { hint: true, error: error("contactEmail") })} name="contactEmail" type="email" defaultValue={store.contactEmail ?? ""} maxLength={200} />
             </FormField>
             <FormField label="Telefone / WhatsApp de contato" htmlFor="contactPhone" error={error("contactPhone")} hint="Público: exibido aos compradores (por exemplo como link de WhatsApp).">
-              <Input {...fieldAria("contactPhone", { hint: true, error: error("contactPhone") })} name="contactPhone" type="tel" defaultValue={store.contactPhone ?? ""} maxLength={30} />
+              <Input
+                {...fieldAria("contactPhone", { hint: true, error: error("contactPhone") })}
+                name="contactPhone"
+                type="tel"
+                value={contactPhone}
+                onChange={(event) => setContactPhone(event.target.value)}
+                maxLength={30}
+              />
+              {offered.length > 0 && !readOnly ? (
+                <div role="group" aria-label="Números dos canais conectados" className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span aria-hidden="true" className="text-xs text-muted-foreground">
+                    Canais conectados:
+                  </span>
+                  {offered.map((suggestion) => (
+                    <button
+                      key={suggestion.phone}
+                      type="button"
+                      onClick={() => setContactPhone(suggestion.phone)}
+                      aria-label={`Usar o número ${suggestion.phone} (${suggestion.label})`}
+                      title={suggestion.label}
+                      className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary px-2 py-0.5 text-xs text-secondary-foreground hover:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    >
+                      {suggestion.phone}
+                      <span className="text-muted-foreground">· {suggestion.label}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </FormField>
           </CardContent>
         </Card>

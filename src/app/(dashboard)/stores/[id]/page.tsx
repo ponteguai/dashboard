@@ -18,6 +18,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { TabNav, type TabItem } from "@/components/ui/tabs";
 import { isApiError } from "@/lib/api/errors";
 import { orNotFound } from "@/lib/api/load";
+import { agents, channels } from "@/lib/api/assistant";
+import { contactPhoneSuggestions } from "@/lib/domain/assistant";
 import { products } from "@/lib/api/products";
 import { stores } from "@/lib/api/stores";
 import { theme as themeApi } from "@/lib/api/theme";
@@ -80,7 +82,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       {testLevel !== "none" ? <StoreTestBanner level={testLevel} paymentsHref={canManagePayments ? `/stores/${store.id}?tab=payments` : undefined} /> : null}
       <TabNav label="Seções da loja" items={tabs} active={tab === "payments" && !canManagePayments ? "settings" : tab} />
 
-      {tab === "settings" ? <StoreSettingsForm key={JSON.stringify(store)} store={store} readOnly={!session.can("stores:manage")} uploads={uploadsConfigFromEnv()} /> : null}
+      {tab === "settings" ? <Settings store={store} tenantId={tenantId} readOnly={!session.can("stores:manage")} /> : null}
       {tab === "products" ? <PublishedProducts storeId={store.id} tenantId={tenantId} canWrite={session.can("catalog:write")} /> : null}
       {tab === "appearance" ? <Appearance store={store} tenantId={tenantId} canManage={session.can("stores:manage")} /> : null}
       {tab === "domains" ? <Domains store={store} tenantId={tenantId} canManage={session.can("stores:manage")} /> : null}
@@ -95,6 +97,12 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       ) : null}
     </>
   );
+}
+
+async function Settings({ store, tenantId, readOnly }: { store: Store; tenantId: string; readOnly: boolean }) {
+  // The connected numbers are only a convenience for the contact phone: a failure to read them never blocks the form
+  const [channelList, agentList] = readOnly ? [[], []] : await Promise.all([channels.list(tenantId).catch(() => []), agents.list(tenantId).catch(() => [])]);
+  return <StoreSettingsForm key={JSON.stringify(store)} store={store} readOnly={readOnly} uploads={uploadsConfigFromEnv()} phoneSuggestions={contactPhoneSuggestions(store.id, channelList, agentList)} />;
 }
 
 async function storeTestLevel(store: Store, tenantId: string): Promise<"none" | "test" | "strong"> {
