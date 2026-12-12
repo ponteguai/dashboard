@@ -752,7 +752,7 @@ o valor medido menos ~5 pontos (medido: instruções 90,2 %, ramos 91,1 %, funç
   **docker**: constrói a imagem (sem *push*) e confere `GET /api/health` no contêiner. Job **e2e**: faz checkout deste repositório e de
   `ponteguai-api` lado a lado (secret `REPOS_TOKEN`, leitura no repositório da API), confere tipos e lint de `e2e/` e, se os secrets do Clerk
   existirem, sobe o backend e roda o Playwright (veja *Testes end-to-end*).
-- `workflows/codeql.yml`: análise estática do CodeQL (somente push e PR para `dev`).
+- `workflows/codeql.yml`: análise estática do CodeQL (somente push e PR para `dev`); o resultado vai para o resumo do job e para o artefato `codeql-results`, porque enviar à aba Security exige o GitHub Code Security em repositório privado.
 - `dependabot.yml`: npm (semanal, atualizações *minor/patch* agrupadas; majors de Next/React só manualmente), GitHub Actions e Docker.
 - `pull_request_template.md`: checklist de PR. `CHANGELOG.md` (Keep a Changelog) e `SECURITY.md` ficam na raiz.
 - Se o `pnpm install` local ou o `pnpm/action-setup` precisarem resolver o próprio pnpm (campo `packageManager`) e a sua
