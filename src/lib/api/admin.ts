@@ -21,6 +21,7 @@ import type {
   AdminRefund,
   AdminResolvedRefund,
   AdminTenantDeletion,
+  AdminSearchResponse,
   AdminTenantDetail,
   AdminTenantPlanGrants,
   AdminTenantRow,
@@ -48,6 +49,9 @@ export const admin = {
   tenants: (params: Paging & { q?: string; status?: string; plan?: string } = {}) => apiFetchPage<AdminTenantRow>("/admin/tenants", { query: { ...params } }),
 
   tenant: async (tenantId: string) => normalizeAdminTenant(await apiFetch<AdminTenantDetail>(`/admin/tenants/${tenantId}`)),
+
+  /** Global search ("who owns the store `teste`?"): `q` must have 2-100 characters. Not paginated. */
+  search: (q: string) => apiFetch<AdminSearchResponse>("/admin/search", { query: { q } }),
 
   suspend: (tenantId: string, reason: string) =>
     apiFetch<{ id: string; status: "active" | "suspended" }>(`/admin/tenants/${tenantId}/suspend`, { method: "POST", body: { reason } }),

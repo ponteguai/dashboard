@@ -996,6 +996,37 @@ export interface ResolveRefundInput {
 /** The refund after `POST /v1/admin/refunds/:id/resolve`. */
 export type AdminResolvedRefund = Refund & { tenantId: string };
 
+export type AdminSearchKind = "tenant" | "store" | "domain" | "member" | "order";
+export type AdminSearchField =
+  | "tenant_id"
+  | "tenant_name"
+  | "store_id"
+  | "store_slug"
+  | "store_former_slug"
+  | "store_name"
+  | "domain_hostname"
+  | "allowed_origin"
+  | "member_email"
+  | "member_name"
+  | "order_id";
+
+/** One hit of `GET /v1/admin/search` (exact matches first, at most 20 per kind). */
+export interface AdminSearchResult {
+  kind: AdminSearchKind;
+  /** Tenant/store name, hostname or origin, `Nome <e-mail>` of a member, order id. */
+  label: string;
+  /** The member's role, the domain's or the order's status. */
+  detail: string | null;
+  tenant: { id: string; name: string; status: "active" | "suspended" };
+  store: { id: string; name: string; slug: string } | null;
+  matched: { field: AdminSearchField; value: string; exact: boolean };
+}
+
+export interface AdminSearchResponse {
+  query: string;
+  results: AdminSearchResult[];
+}
+
 /** A Stripe price of a plan. Prices are immutable: a change creates a new one and retires the old one. */
 export interface AdminPlanPrice {
   id: string;
