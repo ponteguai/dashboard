@@ -142,6 +142,11 @@ describe("custom domain errors", () => {
     expect(apiFieldErrors("a store can have at most 5 domains")).toBeUndefined();
   });
 
+  it("422 when a store mixes an external frontend and a custom domain, in either direction", () => {
+    expect(domainMessage(422, "business_rule_violation", "a store with an external frontend cannot have a custom domain: remove its allowed origins first")).toMatch(/front externo.*Esvazie as origens permitidas/);
+    expect(domainMessage(422, "business_rule_violation", "a store with a custom domain cannot have an external frontend: remove its custom domains first")).toMatch(/domínio personalizado.*Remova os domínios/);
+  });
+
   it("429 from the domain provider says how long to wait; 409 is a duplicate; 502 does not leak provider details", () => {
     expect(domainMessage(429, "rate_limited", "The domain provider is limiting how many domains can be added right now: try again later", 90)).toBe(
       "O provedor de domínios está limitando novas adições no momento. Tente novamente em 90 segundos.",

@@ -185,7 +185,7 @@ async function PublishedProducts({ storeId, tenantId, canWrite }: { storeId: str
 
 async function Domains({ store, tenantId, canManage }: { store: Store; tenantId: string; canManage: boolean }) {
   const domains = await stores.listDomains(tenantId, store.id);
-  return <DomainsPanel storeId={store.id} domains={domains} canManage={canManage} platformAddress={platformAddressLabel(store.slug, trackingUrlConfigFromEnv())} />;
+  return <DomainsPanel storeId={store.id} domains={domains} canManage={canManage} platformAddress={platformAddressLabel(store.slug, trackingUrlConfigFromEnv())} externalFrontend={store.allowedOrigins[0] ?? null} />;
 }
 
 async function Payments({ storeId, tenantId }: { storeId: string; tenantId: string }) {

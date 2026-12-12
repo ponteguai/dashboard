@@ -135,12 +135,39 @@ function DomainItem({ storeId, domain, canManage, nowMs }: { storeId: string; do
 
 const validate = validateWith(addDomainSchema);
 
-export function DomainsPanel({ storeId, domains, canManage, platformAddress = null }: { storeId: string; domains: StoreDomain[]; canManage: boolean; platformAddress?: string | null }) {
+export function DomainsPanel({
+  storeId,
+  domains,
+  canManage,
+  platformAddress = null,
+  externalFrontend = null,
+}: {
+  storeId: string;
+  domains: StoreDomain[];
+  canManage: boolean;
+  platformAddress?: string | null;
+  /** The store's own frontend (its first allowed origin): the store has no custom domain and the platform does not serve it. */
+  externalFrontend?: string | null;
+}) {
   const action = useFormAction(addDomainAction, { resetOnSuccess: true });
   const form = useClientValidation(action, validate);
   const hostError = form.fieldError("hostname");
   const nowMs = useClientNow();
 
+  if (externalFrontend && domains.length === 0) {
+    return (
+      <Card>
+        <CardHeader className="sm:flex-col sm:items-start">
+          <CardTitle>Domínios personalizados</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Alert tone="info" title="Esta loja usa um front externo">
+            A loja é servida em <strong>{externalFrontend}</strong> e a plataforma não a exibe. Por isso ela não pode ter domínio personalizado aqui. Para usar um domínio personalizado, esvazie as “Origens permitidas” nas configurações da loja.
+          </Alert>
+        </CardContent>
+      </Card>
+    );
+  }
   return (
     <div className="space-y-6">
       <Card>

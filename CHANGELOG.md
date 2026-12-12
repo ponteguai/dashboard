@@ -4,6 +4,12 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota
 [versionamento semântico](https://semver.org/lang/pt-BR/) quando passar a publicar versões.
 
+## [0.4.0] - 2026-12-12
+
+### Added
+
+- **Front externo e domínio próprio são excludentes**: a aba de domínios de uma loja com "Origens permitidas" mostra um aviso em vez do formulário, o texto das origens explica que a primeira é o endereço da loja (a plataforma deixa de exibi-la e os e-mails ao comprador apontam para ela) e as recusas da API (origens com domínio, domínio com origens) aparecem em português. Requer a API 0.5.0.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added
