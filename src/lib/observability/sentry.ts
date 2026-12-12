@@ -195,6 +195,8 @@ export function buildSentryOptions(env: SentryEnv, fallbackEnvironment: string) 
     environment: env.environment?.trim() || fallbackEnvironment,
     release: env.release?.trim() || undefined,
     tracesSampleRate: parseSampleRate(env.tracesSampleRate),
+    // SDK 11 streams spans by default and then ignores `beforeSendTransaction`, which would skip the scrubbing below
+    traceLifecycle: "static" as const,
     sendDefaultPii: false,
     maxBreadcrumbs: 20,
     ignoreErrors: IGNORED_ERRORS,
