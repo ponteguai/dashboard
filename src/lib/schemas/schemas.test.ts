@@ -178,27 +178,35 @@ describe("store schemas", () => {
     expect(supabase.success).toBe(true);
   });
 
-  it("clears blank settings with null and keeps the list", () => {
-    const parsed = parseForm(updateStoreSchema, form({ ...settings, primaryColor: "#0F766E", allowedOrigins: JSON.stringify(["https://A.vercel.app/", "https://a.vercel.app", " "]) }));
+  it("clears blank settings with null and keeps the main address and the \"also allowed\" list, without repeating the main one", () => {
+    const parsed = parseForm(updateStoreSchema, form({ ...settings, primaryColor: "#0F766E", externalFrontendUrl: " https://Loja.vercel.app/ ", allowedOrigins: JSON.stringify(["https://A.vercel.app/", "https://a.vercel.app", "https://loja.vercel.app", " "]) }));
     expect(parsed.success && parsed.data).toMatchObject({
       description: null,
       logoUrl: null,
       primaryColor: "#0f766e",
       contactEmail: null,
       contactPhone: null,
+      externalFrontendUrl: "https://loja.vercel.app",
       allowedOrigins: ["https://a.vercel.app"],
     });
+    const blank = parseForm(updateStoreSchema, form({ ...settings, externalFrontendUrl: "" }));
+    expect(blank.success && blank.data).toMatchObject({ externalFrontendUrl: null, allowedOrigins: [] });
   });
 
-  it("validates logo, color, contact and allowed origins", () => {
+  it("validates logo, color, contact, the main address and the extra origins (at most 3, only with a main address)", () => {
+    const main = "https://loja.exemplo.com";
     expect(parseForm(updateStoreSchema, form({ ...settings, logoUrl: "http://x.com/l.png" })).success).toBe(false);
     expect(parseForm(updateStoreSchema, form({ ...settings, primaryColor: "red" })).success).toBe(false);
     expect(parseForm(updateStoreSchema, form({ ...settings, contactEmail: "x" })).success).toBe(false);
     expect(parseForm(updateStoreSchema, form({ ...settings, status: "deleted" })).success).toBe(false);
-    expect(parseForm(updateStoreSchema, form({ ...settings, allowedOrigins: JSON.stringify(["https://x.com/path"]) })).success).toBe(false);
-    expect(parseForm(updateStoreSchema, form({ ...settings, allowedOrigins: JSON.stringify(["https://localhost:3000"]) })).success).toBe(false);
-    const eleven = JSON.stringify(Array.from({ length: 11 }, (_, i) => `https://s${i}.exemplo.com`));
-    expect(parseForm(updateStoreSchema, form({ ...settings, allowedOrigins: eleven })).success).toBe(false);
+    expect(parseForm(updateStoreSchema, form({ ...settings, externalFrontendUrl: "https://x.com/path" })).success).toBe(false);
+    expect(parseForm(updateStoreSchema, form({ ...settings, externalFrontendUrl: "https://localhost:3000" })).success).toBe(false);
+    expect(parseForm(updateStoreSchema, form({ ...settings, externalFrontendUrl: main, allowedOrigins: JSON.stringify(["https://x.com/path"]) })).success).toBe(false);
+    expect(parseForm(updateStoreSchema, form({ ...settings, externalFrontendUrl: main, allowedOrigins: JSON.stringify(["https://localhost:3000"]) })).success).toBe(false);
+    const extras = (count: number) => JSON.stringify(Array.from({ length: count }, (_, i) => `https://s${i}.exemplo.com`));
+    expect(parseForm(updateStoreSchema, form({ ...settings, externalFrontendUrl: main, allowedOrigins: extras(3) })).success).toBe(true);
+    expect(parseForm(updateStoreSchema, form({ ...settings, externalFrontendUrl: main, allowedOrigins: extras(4) })).success).toBe(false);
+    expect(parseForm(updateStoreSchema, form({ ...settings, allowedOrigins: extras(1) })).success).toBe(false);
   });
 
   it("cleans hostnames and requires a real domain", () => {

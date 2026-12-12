@@ -146,7 +146,7 @@ export function DomainsPanel({
   domains: StoreDomain[];
   canManage: boolean;
   platformAddress?: string | null;
-  /** The store's own frontend (its first allowed origin): the store has no custom domain and the platform does not serve it. */
+  /** The store's own frontend (its main address): the store has no custom domain and the platform does not serve it. */
   externalFrontend?: string | null;
 }) {
   const action = useFormAction(addDomainAction, { resetOnSuccess: true });
@@ -162,7 +162,7 @@ export function DomainsPanel({
         </CardHeader>
         <CardContent>
           <Alert tone="info" title="Esta loja usa um front externo">
-            A loja é servida em <strong>{externalFrontend}</strong> e a plataforma não a exibe. Por isso ela não pode ter domínio personalizado aqui. Para usar um domínio personalizado, esvazie as “Origens permitidas” nas configurações da loja.
+            A loja é servida em <strong>{externalFrontend}</strong> e a plataforma não a exibe. Por isso ela não pode ter domínio personalizado aqui. Para usar um domínio personalizado, esvazie o “Endereço da loja (front externo)” nas configurações da loja.
           </Alert>
         </CardContent>
       </Card>

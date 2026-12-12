@@ -152,7 +152,7 @@ describe("custom domain errors", () => {
   });
 
   it("422 when a store mixes an external frontend and a custom domain, in either direction", () => {
-    expect(domainMessage(422, "business_rule_violation", "a store with an external frontend cannot have a custom domain: remove its allowed origins first")).toMatch(/front externo.*Esvazie as origens permitidas/);
+    expect(domainMessage(422, "business_rule_violation", "a store with an external frontend cannot have a custom domain: remove its external frontend address first")).toMatch(/front externo.*Esvazie o endereço da loja/);
     expect(domainMessage(422, "business_rule_violation", "a store with a custom domain cannot have an external frontend: remove its custom domains first")).toMatch(/domínio personalizado.*Remova os domínios/);
   });
 

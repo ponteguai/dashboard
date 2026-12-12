@@ -13,18 +13,18 @@ interface CustomFrontendCardProps {
   storeName: string;
   /** Store-tied public MCP address, or null when the platform has none configured. */
   mcpUrl: string | null;
-  /** The store's allowed origins (external frontend); the first is its address. */
-  allowedOrigins: string[];
+  /** The store's external frontend (its main address), or null when the platform serves the store. */
+  externalFrontendUrl: string | null;
 }
 
 /** A prompt the owner pastes into an AI tool so that it builds a custom storefront on top of the Ponteguai API (through the MCP server). */
-export function CustomFrontendCard({ slug, storeName, mcpUrl, allowedOrigins }: CustomFrontendCardProps) {
+export function CustomFrontendCard({ slug, storeName, mcpUrl, externalFrontendUrl }: CustomFrontendCardProps) {
   const prompt = useMemo(() => buildFrontendPrompt({ slug, storeName, mcpUrl }), [slug, storeName, mcpUrl]);
   const promptId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [copied, setCopied] = useState(false);
-  const externalFrontend = allowedOrigins[0] ?? null;
+  const externalFrontend = externalFrontendUrl;
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -51,13 +51,13 @@ export function CustomFrontendCard({ slug, storeName, mcpUrl, allowedOrigins }: 
         </CardTitle>
         <CardDescription>
           Copie o prompt abaixo e cole em uma ferramenta de IA, como ChatGPT, Claude, Lovable, Cursor ou v0. Ela se conecta ao MCP da Ponteguai, lê o seu catálogo real e gera um site que usa a API da Ponteguai. Publique onde preferir (Vercel,
-          Netlify, Cloudflare Pages...) e cadastre o endereço do site na aba Configurações, no campo “Origens permitidas”.
+          Netlify, Cloudflare Pages...) e cadastre o endereço do site na aba Configurações, no campo “Endereço da loja (front externo)”.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {externalFrontend ? (
           <Alert tone="info" title="Esta loja já usa um front externo">
-            A loja é servida pelo front externo em <strong className="break-all">{externalFrontend}</strong>, e a plataforma não a exibe. Por isso o design da plataforma (editor manual e pré-visualização) fica oculto. Para voltar a usá-lo, esvazie as “Origens permitidas” nas Configurações.
+            A loja é servida pelo front externo em <strong className="break-all">{externalFrontend}</strong>, e a plataforma não a exibe. Por isso o design da plataforma (editor manual e pré-visualização) fica oculto. Para voltar a usá-lo, esvazie o “Endereço da loja (front externo)” nas Configurações.
           </Alert>
         ) : null}
         <div className="space-y-2">

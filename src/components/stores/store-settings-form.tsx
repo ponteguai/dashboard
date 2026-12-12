@@ -28,20 +28,15 @@ interface StoreSettingsFormProps {
   readOnly: boolean;
   uploads: UploadsConfig;
   phoneSuggestions?: PhoneSuggestion[];
-  /** Hostnames of the store's custom domains: they are removed when the store gets an external frontend (allowed origins). */
+  /** Hostnames of the store's custom domains: they are removed when the store gets an external frontend (a main address). */
   domains?: string[];
   /** False when the store has no connected WhatsApp channel: the WhatsApp notifications would not be sent. */
   hasConnectedChannel?: boolean;
 }
 
-/** Whether the submitted allowed origins (hidden JSON list) have at least one filled entry. */
-function hasOrigins(formData: FormData): boolean {
-  try {
-    const list = JSON.parse(String(formData.get("allowedOrigins") ?? "[]")) as unknown;
-    return Array.isArray(list) && list.some((origin) => typeof origin === "string" && origin.trim() !== "");
-  } catch {
-    return false;
-  }
+/** Whether the submitted store address (the external frontend) is filled. */
+function hasExternalFrontend(formData: FormData): boolean {
+  return String(formData.get("externalFrontendUrl") ?? "").trim() !== "";
 }
 
 export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions = [], domains = [], hasConnectedChannel = true }: StoreSettingsFormProps) {
@@ -60,7 +55,7 @@ export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions =
     const confirmed = removeDomains.current?.value === "1";
     const data = new FormData(event.currentTarget);
     // A store with an external frontend cannot keep custom domains: ask before the save removes them
-    if (!confirmed && domains.length > 0 && hasOrigins(data) && validate(data) === null) {
+    if (!confirmed && domains.length > 0 && hasExternalFrontend(data) && validate(data) === null) {
       event.preventDefault();
       formElement.current = event.currentTarget;
       setConfirmingDomains(true);
@@ -225,7 +220,7 @@ export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions =
             <CardTitle>Integração com front externo</CardTitle>
           </CardHeader>
           <CardContent>
-            <OriginsEditor defaultOrigins={store.allowedOrigins} error={error("allowedOrigins")} />
+            <OriginsEditor defaultMain={store.externalFrontendUrl} defaultExtras={store.allowedOrigins} mainError={error("externalFrontendUrl")} extrasError={error("allowedOrigins")} />
           </CardContent>
         </Card>
 

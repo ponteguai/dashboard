@@ -39,8 +39,8 @@ export async function updateStoreAction(_previous: unknown, formData: FormData):
   if (!id.success) return id.failure;
   const parsed = parseForm(updateStoreSchema, formData);
   if (!parsed.success) return parsed.failure;
-  // Set by the confirmation dialog: a store with an external frontend (allowed origins) cannot keep its custom domains
-  const removeDomains = formData.get("removeDomains") === "1" && parsed.data.allowedOrigins.length > 0;
+  // Set by the confirmation dialog: a store with an external frontend cannot keep its custom domains
+  const removeDomains = formData.get("removeDomains") === "1" && parsed.data.externalFrontendUrl !== null;
 
   return withTenant("stores:manage", async ({ tenantId }) => {
     let removed = 0;

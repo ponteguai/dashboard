@@ -10,7 +10,7 @@ vi.mock("@/hooks/use-toast", () => {
 import { CustomFrontendCard } from "./custom-frontend-card";
 import { toast } from "@/hooks/use-toast";
 
-const props = { slug: "minha-loja", storeName: "Minha Loja", mcpUrl: "https://mcp.ponteguai.com.br/stores/minha-loja/mcp", allowedOrigins: [] as string[] };
+const props = { slug: "minha-loja", storeName: "Minha Loja", mcpUrl: "https://mcp.ponteguai.com.br/stores/minha-loja/mcp", externalFrontendUrl: null as string | null };
 
 function setClipboard(writeText: (text: string) => Promise<void>) {
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
@@ -50,7 +50,7 @@ describe("CustomFrontendCard", () => {
     const { rerender } = render(<CustomFrontendCard {...props} />);
     expect(screen.queryByText("Esta loja já usa um front externo")).toBeNull();
 
-    rerender(<CustomFrontendCard {...props} allowedOrigins={["https://loja.exemplo.com"]} />);
+    rerender(<CustomFrontendCard {...props} externalFrontendUrl="https://loja.exemplo.com" />);
     expect(screen.getByText("Esta loja já usa um front externo")).toBeTruthy();
     expect(screen.getByText("https://loja.exemplo.com")).toBeTruthy();
   });

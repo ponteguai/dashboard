@@ -29,6 +29,7 @@ export const storeSchema = z.object({
   primaryColor: nullableString,
   contactEmail: nullableString,
   contactPhone: nullableString,
+  externalFrontendUrl: z.string().nullable(),
   allowedOrigins: z.array(z.string()),
   notifyBuyersOnShipment: z.boolean(),
   notifyBuyersOnRefund: z.boolean(),

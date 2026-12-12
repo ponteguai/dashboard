@@ -39,7 +39,7 @@ describe("buildFrontendPrompt", () => {
   it("points the assistant at the store's MCP server and the tools to use", () => {
     const prompt = buildFrontendPrompt({ slug: "minha-loja", storeName: "Minha Loja", mcpUrl });
     expect(prompt).toContain(mcpUrl);
-    for (const tool of ["get_integration_guide", "get_store", "list_products", "get_client_snippet", "quote_cart", "build_storefront_page", "checkoutUrl", "onlinePayments", "Origens permitidas"]) {
+    for (const tool of ["get_integration_guide", "get_store", "list_products", "get_client_snippet", "quote_cart", "build_storefront_page", "checkoutUrl", "onlinePayments", "Endereço da loja (front externo)"]) {
       expect(prompt).toContain(tool);
     }
     expect(prompt).toContain('"Minha Loja"');

@@ -354,7 +354,7 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     const id = idFrom(created.redirectTo);
 
     s.store = parse<Store>(storeSchema, await stores.get(tenantId(), id));
-    expect(s.store).toMatchObject({ name: `Loja ${suffix}`, slug: s.storeSlug, status: "active", allowedOrigins: [], description: null, primaryColor: null, notifyBuyersOnShipment: true, notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false });
+    expect(s.store).toMatchObject({ name: `Loja ${suffix}`, slug: s.storeSlug, status: "active", externalFrontendUrl: null, allowedOrigins: [], description: null, primaryColor: null, notifyBuyersOnShipment: true, notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false });
 
     const duplicate = expectFail(await createStoreAction(null, fd({ name: "Outra", slug: s.storeSlug })));
     expect(duplicate.code).toBe("conflict");
@@ -367,7 +367,7 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     expect(friendlyError(raw).message).toMatch(/Dados inválidos|slug/i);
   });
 
-  it("PATCH store settings (profile, brand color, contact, allowedOrigins, slug change) and GET one / list", async () => {
+  it("PATCH store settings (profile, brand color, contact, external frontend and extra origins, slug change) and GET one / list", async () => {
     const newSlug = `ct-${suffix}-b`;
     expectOk(
       await updateStoreAction(
@@ -382,7 +382,8 @@ describe.skipIf(!enabled)("API contract (live)", () => {
           primaryColor: "#1A2B3C",
           contactEmail: `Contato-${suffix}@Exemplo.com.br`,
           contactPhone: "+55 11 91234-5678",
-          allowedOrigins: JSON.stringify(["https://Minha-Loja.vercel.app/", "https://minha-loja.vercel.app"]),
+          externalFrontendUrl: "https://Minha-Loja.vercel.app/",
+          allowedOrigins: JSON.stringify(["https://Minha-Loja.vercel.app/", "https://teste.minha-loja.vercel.app", "https://teste.minha-loja.vercel.app"]),
           notifyBuyersOnShipment: "on",
           notifyBuyersOnRefund: "on",
         }),
@@ -398,7 +399,8 @@ describe.skipIf(!enabled)("API contract (live)", () => {
       primaryColor: "#1a2b3c",
       contactEmail: `contato-${suffix}@exemplo.com.br`,
       contactPhone: "+55 11 91234-5678",
-      allowedOrigins: ["https://minha-loja.vercel.app"],
+      externalFrontendUrl: "https://minha-loja.vercel.app",
+      allowedOrigins: ["https://teste.minha-loja.vercel.app"],
     });
     const listed = parseList<Store>(storeSchema, await stores.list(tenantId()));
     expect(listed.find((store) => store.id === s.store.id)).toEqual(fetched);
@@ -407,7 +409,7 @@ describe.skipIf(!enabled)("API contract (live)", () => {
 
     // Clearing optional fields (blank -> null) and the PATCH-with-nothing-to-change rule
     expectOk(await updateStoreAction(null, fd({ storeId: s.store.id, name: s.store.name, slug: newSlug, status: "active", description: "", logoUrl: "", primaryColor: "", contactEmail: "",     contactPhone: "", allowedOrigins: "[]", notifyBuyersOnShipment: "on", notifyBuyersOnRefund: "on" })));
-        expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ description: null, logoUrl: null, primaryColor: null, contactEmail: null, contactPhone: null, allowedOrigins: [], notifyBuyersOnShipment: true, notifyBuyersOnRefund: true });
+        expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ description: null, logoUrl: null, primaryColor: null, contactEmail: null, contactPhone: null, externalFrontendUrl: null, allowedOrigins: [], notifyBuyersOnShipment: true, notifyBuyersOnRefund: true });
   });
 
   it("notifyBuyersOnShipment: defaults to true, the settings switch turns it off and on (PATCH round trip)", async () => {

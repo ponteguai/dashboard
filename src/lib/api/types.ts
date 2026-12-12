@@ -379,6 +379,7 @@ export interface Store {
   primaryColor: string | null;
   contactEmail: string | null;
   contactPhone: string | null;
+  externalFrontendUrl: string | null;
   allowedOrigins: string[];
   /** E-mail the buyer when a shipment changes status (posted, delivered, failed). Defaults to true. */
   notifyBuyersOnShipment: boolean;
@@ -404,6 +405,7 @@ export interface UpdateStoreInput {
   primaryColor?: string | null;
   contactEmail?: string | null;
   contactPhone?: string | null;
+  externalFrontendUrl?: string | null;
   allowedOrigins?: string[];
   notifyBuyersOnShipment?: boolean;
   notifyBuyersOnRefund?: boolean;
