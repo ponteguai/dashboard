@@ -61,6 +61,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "admin.tenant.viewed": "Empresa consultada pela plataforma",
   "admin.ai_job.retried": "Tarefa de IA reenfileirada",
   "admin.refund.resolved": "Reembolso pendente resolvido pela plataforma",
+  "admin.billing.plan_granted": "Plano concedido pela plataforma",
+  "admin.billing.plan_grant_revoked": "Concessão de plano revogada pela plataforma",
 };
 
 export const actionLabel = (action: string): string => AUDIT_ACTION_LABELS[action] ?? action;
@@ -180,6 +182,7 @@ export function entityHref(log: Pick<AuditLog, "entityType" | "entityId" | "stor
       return "/team";
     case "subscription":
     case "billing_session":
+    case "plan_grant":
       return "/settings/billing";
     default:
       return null;
@@ -256,6 +259,7 @@ const FIELD_LABELS: Record<string, string> = {
   temperature: "Temperatura",
   systemPrompt: "Instruções do agente",
   resolutionNote: "Nota da resolução",
+  expiresAt: "Válido até",
   aiAccessEnabled: "Acesso por IA",
   mode: "Modo da chave",
 };
