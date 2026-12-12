@@ -8,6 +8,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Added
 
+- **Ferramenta "Consultar catálogo" envia fotos**: a descrição passa a dizer que o agente também envia as fotos dos
+  produtos quando o cliente pede (recurso da API 0.4.0, sem opção nova).
 - **Modelo de instruções para agentes novos**: o campo «Instruções (prompt)» de um agente novo já vem preenchido com um
   modelo para quem não é técnico (tom de voz, sobre a loja, horário de atendimento, pagamento, entrega e prazos, trocas e
   devoluções, perguntas frequentes), com os trechos da loja entre colchetes. O formulário avisa quantos trechos entre

@@ -17,7 +17,7 @@ export interface ToolInfo {
 export const TOOL_INFO: Record<AgentTool, ToolInfo> = {
   search_catalog: {
     label: "Consultar catálogo",
-    description: "Busca produtos da loja e informa os preços atuais. É a base para cotar e criar pedidos.",
+    description: "Busca produtos da loja, informa os preços atuais e envia as fotos dos produtos quando o cliente pede. É a base para cotar e criar pedidos.",
   },
   quote_cart: {
     label: "Calcular total",
