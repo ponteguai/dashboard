@@ -63,20 +63,44 @@ describe("product form", () => {
     expect(createProductAction).not.toHaveBeenCalled();
   });
 
-  it("offers existing brands and adds a suggested tag to the comma-separated field", async () => {
+  it("picks existing brands and tags from selects, and opens an input for a new one", async () => {
     const facets = { brands: [{ name: "Dior", productCount: 2 }], tags: [{ name: "masculino", productCount: 3 }, { name: "amadeirado", productCount: 1 }] };
-    render(<ProductForm facets={facets} uploadStoreId={null} uploads={{ enabled: false, storageOrigin: null, isDev: false }} />);
+    const { container } = render(<ProductForm facets={facets} uploadStoreId={null} uploads={{ enabled: false, storageOrigin: null, isDev: false }} />);
+    const posted = (name: string) => (container.querySelector(`input[type="hidden"][name="${name}"]`) as HTMLInputElement).value;
 
-    const brand = screen.getByLabelText("Marca");
-    expect(brand.getAttribute("list")).toBe("brand-options");
-    expect([...document.querySelectorAll("#brand-options option")].map((option) => option.getAttribute("value"))).toEqual(["Dior"]);
+    const brand = screen.getByLabelText("Marca") as HTMLSelectElement;
+    expect([...brand.options].map((option) => option.textContent)).toEqual(["Sem marca", "Dior", "Outra marca…"]);
+    expect(screen.queryByLabelText("Nova marca")).toBeNull();
+    await userEvent.selectOptions(brand, "Dior");
+    expect(posted("brand")).toBe("Dior");
+    await userEvent.selectOptions(brand, "Outra marca…");
+    await userEvent.type(screen.getByLabelText("Nova marca"), "  chanel  ");
+    expect(posted("brand")).toBe("chanel");
+    await userEvent.clear(screen.getByLabelText("Nova marca"));
+    await userEvent.type(screen.getByLabelText("Nova marca"), "dior");
+    expect(posted("brand"), "a new brand spelled like an existing one takes its spelling").toBe("Dior");
 
-    const tags = screen.getByLabelText("Tags") as HTMLInputElement;
-    expect(tags.getAttribute("aria-describedby")).toBe("tags-hint");
-    await userEvent.type(tags, "Verão");
-    await userEvent.click(screen.getByRole("button", { name: "Adicionar a tag masculino" }));
-    expect(tags.value).toBe("Verão, masculino");
-    expect(screen.queryByRole("button", { name: "Adicionar a tag masculino" })).toBeNull();
+    const tags = screen.getByLabelText("Tags") as HTMLSelectElement;
+    expect([...tags.options].map((option) => option.textContent)).toEqual(["Adicionar uma tag…", "masculino", "amadeirado", "Outra tag…"]);
+    await userEvent.selectOptions(tags, "masculino");
+    expect(posted("tags")).toBe("masculino");
+    expect([...tags.options].map((option) => option.textContent)).not.toContain("masculino");
+
+    await userEvent.selectOptions(tags, "Outra tag…");
+    await userEvent.type(screen.getByLabelText("Nova tag"), "Verão, praia{Enter}");
+    expect(posted("tags")).toBe("masculino, verão, praia");
+    expect(createProductAction).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Remover a tag verão" }));
+    expect(posted("tags")).toBe("masculino, praia");
+  });
+
+  it("goes straight to the inputs when the catalog has no brands or tags yet", async () => {
+    const { container } = render(<ProductForm uploadStoreId={null} uploads={{ enabled: false, storageOrigin: null, isDev: false }} />);
+    await userEvent.type(screen.getByLabelText("Marca"), "Dior");
+    await userEvent.type(screen.getByLabelText("Tags"), "novo");
+    expect((container.querySelector('input[type="hidden"][name="brand"]') as HTMLInputElement).value).toBe("Dior");
+    expect((container.querySelector('input[type="hidden"][name="tags"]') as HTMLInputElement).value, "text not added yet still posts").toBe("novo");
   });
 
   it("rejects too many tags before calling the action", async () => {
