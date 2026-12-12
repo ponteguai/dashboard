@@ -42,7 +42,7 @@ describe("client helpers for refunds, exports and the back-office", () => {
     await admin.channels({ attention: false, status: "connected" });
     expect(urlOf(1)).toBe("http://api.test/v1/admin/channels?status=connected");
 
-    const body = { month: "2026-11", periodStart: "", periodEnd: "", unitCostCents: { aiReply: 2, designRun: 30 }, totals: { tenants: 7 }, items: [] };
+    const body = { month: "2026-11", periodStart: "", periodEnd: "", unitCostCents: { aiReply: 2 }, totals: { tenants: 7 }, items: [] };
     fetchMock.mockResolvedValue(json(body, 200, { "X-Total-Count": "7" }));
     const usage = await admin.aiUsage({ month: "2026-11", limit: 25, offset: 0 });
     expect(urlOf(2)).toBe("http://api.test/v1/admin/ai-usage?month=2026-11&limit=25&offset=0");

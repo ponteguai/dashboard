@@ -1,4 +1,3 @@
-import { designFieldErrors } from "@/lib/domain/design-ai";
 import { formatMegabytes } from "@/lib/domain/uploads";
 import { formatBRL } from "@/lib/format/money";
 
@@ -87,7 +86,6 @@ const PLAN_LIMIT_NOUNS: Record<string, [string, string]> = {
   "team member": ["membro da equipe", "membros da equipe"],
   "whatsapp number": ["número de WhatsApp", "números de WhatsApp"],
   "ai agent": ["agente de IA", "agentes de IA"],
-  "ai design run": ["geração de design com IA", "gerações de design com IA"],
 };
 
 /** The API's plan-limit message ("the Pro plan allows 2 WhatsApp numbers: upgrade to connect more") in pt-BR. */
@@ -100,7 +98,7 @@ function planLimitMessage(plan: string, limit: number, resource: string, monthly
 /** Specific API messages (English) with a better pt-BR explanation. First match wins. */
 const KNOWN_MESSAGES: Array<[RegExp, (match: RegExpExecArray) => string]> = [
   [
-    /the (.+?) plan allows (\d+) (store|team member|WhatsApp number|AI agent|AI design run)s?( per month)?: upgrade/i,
+    /the (.+?) plan allows (\d+) (store|team member|WhatsApp number|AI agent)s?( per month)?: upgrade/i,
     (m) => planLimitMessage(m[1]!, Number(m[2]), m[3]!.toLowerCase(), Boolean(m[4])),
   ],
   [/a carrier is required before marking a shipment as posted/i, () => "Informe a transportadora antes de marcar o envio como postado."],
@@ -150,12 +148,7 @@ const KNOWN_MESSAGES: Array<[RegExp, (match: RegExpExecArray) => string]> = [
   [/an order needs at least one item/i, () => "O pedido precisa de pelo menos um item."],
   [/product .* is not available/i, () => "Um dos produtos está inativo e não pode ser vendido."],
   [/shippingAddress/i, () => "Endereço de entrega inválido. Revise os campos destacados."],
-  [/AI design is not configured/i, () => "A IA de design não está configurada nesta plataforma. Peça ao administrador da plataforma para configurar a chave de IA."],
-  [/design suggestions are limited per hour.*?(\d+) minute/i, (m) => `Você atingiu o limite de sugestões por hora. Tente novamente em ${m[1]} minuto${m[1] === "1" ? "" : "s"}.`],
-  [/language model|A IA n.{1,3}o devolveu/i, () => "A IA não conseguiu gerar um design agora. Tente novamente em instantes ou com outra descrição."],
-  [/Too many redirects/i, () => "Não foi possível ler o site de referência (redirecionamentos demais). Envie um print da página."],
   [/^theme\./i, () => "O design tem campos inválidos. Revise os campos destacados."],
-  [/^(referenceUrl|images\[|images must|prompt must|count must|describe the store)/i, () => "Revise os campos destacados e tente novamente."],
   [/images can have at most (\d+) bytes/i, (m) => `A imagem é grande demais: o máximo é ${formatMegabytes(Number(m[1]))}.`],
   [/contentType must be one of/i, () => "Formato de imagem não aceito. Use JPEG, PNG, WebP ou AVIF."],
   [/sizeBytes must be a positive integer|empty upload/i, () => "O arquivo está vazio."],
@@ -177,15 +170,29 @@ const ADDRESS_FIELD_MESSAGES: Record<string, string> = {
   state: "UF: escolha um estado brasileiro.",
 };
 
-/** Field errors the API reported (delivery address `shippingAddress.<field>`, design `theme.<path>`, suggestion inputs), keyed by form field. */
+function themeDetail(detail: string): string {
+  const max = /at most (\d+) characters/.exec(detail);
+  if (max) return `use no máximo ${max[1]} caracteres.`;
+  if (/^required$|Required|expected string, received undefined/i.test(detail)) return "campo obrigatório.";
+  if (/must look like/i.test(detail)) return "use o formato #rrggbb (ex.: #1a2b3c).";
+  if (/no markup or control/i.test(detail)) return "não use < > nem caracteres de controle.";
+  if (/Invalid option|expected one of|Invalid enum|Invalid input/i.test(detail)) return "valor não permitido.";
+  if (/Unrecognized key/i.test(detail)) return "campo não reconhecido.";
+  return "valor inválido.";
+}
+
+/** Field errors the API reported (delivery address `shippingAddress.<field>`, design `theme.<path>`), keyed by form field. */
 export function apiFieldErrors(message: string): Record<string, string> | undefined {
   const errors: Record<string, string> = {};
   for (const match of message.matchAll(/(?:^|;\s*)shippingAddress\.(\w+)/g)) {
     const field = match[1];
     if (field && field in ADDRESS_FIELD_MESSAGES && !(field in errors)) errors[field] = ADDRESS_FIELD_MESSAGES[field]!;
   }
-  const design = designFieldErrors(message);
-  if (design) for (const [key, text] of Object.entries(design)) if (!(key in errors)) errors[key] = text;
+  // `theme.hero.headline: at most 80 characters` -> `{ "hero.headline": "use no máximo 80 caracteres." }`
+  for (const part of message.split(/;\s*/)) {
+    const theme = /^theme\.([\w.]+?)(?::|\s)\s*(.*)$/.exec(part.trim());
+    if (theme && !(theme[1]! in errors)) errors[theme[1]!] = themeDetail(theme[2] ?? "");
+  }
   // A tracking code outside the carrier's usual format: the shipment form then offers "Usar mesmo assim"
   if (/^the tracking code does not look like/i.test(message)) errors.trackingCode = translateApiMessage(message) ?? "O código de rastreio não parece estar no formato da transportadora. Marque \"Usar mesmo assim\" para salvar.";
   // A manual event dated in the future (422 since the API stopped treating it as malformed input): show it on its field

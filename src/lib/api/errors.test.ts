@@ -87,7 +87,16 @@ describe("friendlyError", () => {
     expect(limit("the Pro plan allows 3 AI agents: upgrade to add more")).toBe("O plano Pro permite 3 agentes de IA. Faça upgrade para ter mais.");
     expect(limit("the Pro plan allows 2 team members: upgrade to add more")).toBe("O plano Pro permite 2 membros da equipe. Faça upgrade para ter mais.");
     expect(limit("the Free plan allows 1 store: upgrade to add more")).toBe("O plano Free permite 1 loja. Faça upgrade para ter mais.");
-    expect(limit("the Free plan allows 5 AI design runs per month: upgrade or wait for next month")).toBe("O plano Free permite 5 gerações de design com IA por mês. Faça upgrade ou aguarde o próximo mês.");
+  });
+
+  it("maps the API's theme paths to the editor's dotted keys with pt-BR text", () => {
+    expect(apiFieldErrors("theme.hero.headline: at most 80 characters")).toEqual({ "hero.headline": "use no máximo 80 caracteres." });
+    expect(apiFieldErrors("theme.palette.primary: must look like #1a2b3c")).toEqual({ "palette.primary": "use o formato #rrggbb (ex.: #1a2b3c)." });
+    expect(apiFieldErrors("theme.benefits.2.title: required")).toEqual({ "benefits.2.title": "campo obrigatório." });
+    expect(apiFieldErrors("theme.fontPair: Invalid option: expected one of")).toEqual({ fontPair: "valor não permitido." });
+    expect(apiFieldErrors("theme.(root): Unrecognized key")).toBeUndefined();
+    expect(apiFieldErrors("shippingAddress.postalCode must have 8 digits (CEP)")).toEqual({ postalCode: "CEP: informe os 8 dígitos." });
+    expect(friendlyError(make(400, "validation_error", "theme.hero.headline: at most 80 characters")).message).toBe("O design tem campos inválidos. Revise os campos destacados.");
   });
 });
 

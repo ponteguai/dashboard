@@ -8,7 +8,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Added
 
+- **Card "Quer uma loja mais personalizada?" na aba Aparência**: um prompt pronto, com o botão "Copiar prompt", para colar em uma ferramenta de IA (ChatGPT, Claude, Lovable, Cursor, v0...). Ela se conecta ao servidor MCP público da Ponteguai, lê o catálogo real da loja e gera um site que usa a API; depois é só publicar e cadastrar o endereço em "Origens permitidas". O card avisa que, com front externo, a plataforma deixa de exibir a loja e ela não pode ter domínio personalizado, e que o design manual não é visto pelos compradores quando a loja já usa um front externo.
+- **Variável opcional `STORE_MCP_URL`** (somente servidor, lida na execução): endereço público do servidor MCP (ex.: `https://mcp.ponteguai.com.br`). Sem ela, o painel deriva `https://mcp.<host>` de `NEXT_PUBLIC_STOREFRONT_URL` (sem o `www.`); sem vitrine pública, o prompt cita só o slug da loja.
 - **Front externo e domínio próprio são excludentes**: a aba de domínios de uma loja com "Origens permitidas" mostra um aviso em vez do formulário, o texto das origens explica que a primeira é o endereço da loja (a plataforma deixa de exibi-la e os e-mails ao comprador apontam para ela) e as recusas da API (origens com domínio, domínio com origens) aparecem em português. Requer a API 0.5.0.
+
+### Removed
+
+- **Estúdio de IA do design da loja**: saem o formulário, as propostas, o envio de imagens de referência (e a compressão no navegador), as ações e a chamada `POST /stores/:id/theme/suggest`, o campo `aiEnabled` e as mensagens de erro específicas. O editor manual, o "Design atual", a prévia e "Voltar ao padrão" continuam. Também saem o `maxDuration` de `stores/[id]/page.tsx` e o `serverActions.bodySizeLimit` de 4 MB de `next.config.ts` (só existiam para o estúdio).
+- **Limite de geração de design nos planos e no uso**: `designRunsPerMonth` e `designRuns` deixam de existir em planos, cobrança, detalhe da empresa e "Uso de IA" da administração (sem a coluna e o total de gerações; o custo unitário passa a ser só por resposta). Requer a API sem o estúdio de IA.
 
 ## [0.3.0] - 2026-12-11
 

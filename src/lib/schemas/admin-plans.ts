@@ -63,7 +63,7 @@ const planFields = {
 };
 
 /**
- * The six limits of the plan form (`limit_<key>` + the `unlimited_<key>` checkbox), validated separately from the other
+ * The five limits of the plan form (`limit_<key>` + the `unlimited_<key>` checkbox), validated separately from the other
  * fields so every bad limit is reported at once. Every key is always produced: the API refuses a partial set.
  */
 export const planLimitsFormSchema = z.record(z.string(), z.string()).transform((values, ctx) => {

@@ -56,7 +56,7 @@ import {
   verifyDomainAction,
 } from "@/app/(dashboard)/stores/actions";
 import { createTenantAction } from "@/app/onboarding/actions";
-import { previewThemeAction, refreshPreviewsAction, saveThemeAction, suggestDesignsAction } from "@/app/(dashboard)/stores/theme-actions";
+import { previewThemeAction, saveThemeAction } from "@/app/(dashboard)/stores/theme-actions";
 import { selectTenantAction } from "@/app/(dashboard)/actions";
 import {
   addShipmentAction,
@@ -133,7 +133,6 @@ import type {
   Refund,
   ShipmentEvent,
   StoreTheme,
-  SuggestResponse,
   ThemePreview,
   ThemeResponse,
   Agent,
@@ -167,7 +166,7 @@ import { addressLabelText } from "@/lib/domain/address";
 import { canOpenPortal, canStartCheckout, PLAN_RESOURCES, usageOf } from "@/lib/domain/billing";
 import { allowedShipmentStatuses, canAddShipment, canCancelOrder, canMarkPaid, itemAllocations, orderTotal, unallocatedItems, unitPriceFor } from "@/lib/domain/orders";
 import { buildOrderTrackingUrl, storefrontBaseUrl, withPreviewToken } from "@/lib/domain/urls";
-import { defaultTheme, draftToTheme, effectivePalette, isPreviewExpired, minutesLeft, themeToDraft } from "@/lib/domain/theme";
+import { defaultTheme, effectivePalette, isPreviewExpired, minutesLeft } from "@/lib/domain/theme";
 import { buildPageInfo, pageRequest } from "@/lib/domain/pagination";
 import { formatMegabytes, isTicketExpired, isUploadOriginAllowed, parseUploadTicket, uploadsConfigFromEnv, type UploadTicket } from "@/lib/domain/uploads";
 import {
@@ -212,7 +211,6 @@ import {
   shipmentSchema,
   storeSchema,
   storeThemeSchema,
-  suggestResponseSchema,
   tenantSchema,
   themePreviewSchema,
   themeResponseSchema,
@@ -1328,18 +1326,16 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     });
   });
 
-  // ------------------------------------------------------------ store design (theme, preview, AI studio)
+  // ------------------------------------------------------------ store design (theme, preview)
 
   describe("store design", () => {
     const base = () => ({ ...defaultTheme("#0f766e"), hero: { headline: `Loja ${suffix}`, subheadline: "Importados com garantia", ctaLabel: "Ver produtos" } });
-    const TINY_PNG =
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-    let aiEnabled = false;
 
-    it("GET theme: no design yet; aiEnabled is reported (both values are valid)", async () => {
-      const response = parse<ThemeResponse>(themeResponseSchema, await theme.get(tenantId(), s.store.id));
+    it("GET theme: no design yet, and only the theme is returned", async () => {
+      const raw = await theme.get(tenantId(), s.store.id);
+      const response = parse<ThemeResponse>(themeResponseSchema, raw);
       expect(response.theme).toBeNull();
-      aiEnabled = response.aiEnabled;
+      expect(Object.keys(raw)).toEqual(["theme"]);
     });
 
     it("POST preview: signed token for ~30 minutes, slug of the store, theme echoed; the preview URL builder uses it", async () => {
@@ -1358,9 +1354,6 @@ describe.skipIf(!enabled)("API contract (live)", () => {
       const viaAction = expectOk(await previewThemeAction(s.store.id, base()));
       expect(viaAction.token).toMatch(/\S{20,}/);
       expect(viaAction.theme.hero.headline).toBe(`Loja ${suffix}`);
-      const refreshed = expectOk(await refreshPreviewsAction(s.store.id, [base(), { ...base(), radius: "lg" }]));
-      expect(refreshed.previews).toHaveLength(2);
-      for (const item of refreshed.previews) expect(isPreviewExpired(item.expiresAt, now)).toBe(false);
     });
 
     it("the contrast mirror matches the API's auto-correction of unreadable text colors", async () => {
@@ -1421,73 +1414,6 @@ describe.skipIf(!enabled)("API contract (live)", () => {
       expect((await apiError(theme.save(tenantId(), id, null))).status).toBe(404);
       expect((await apiError(theme.preview(tenantId(), id, base()))).status).toBe(404);
       expect(expectFail(await saveThemeAction(id, null)).code).toBe("not_found");
-    });
-
-    it("suggest: without an AI key the 422 is mapped; with one, 1-3 validated suggestions come back", async () => {
-      const form = (extra: Record<string, string | number | undefined>) => fd({ storeId: s.store.id, ...extra });
-
-      if (!aiEnabled) {
-        const failure = expectFail(await suggestDesignsAction(null, form({ prompt: "loja de eletrônicos premium, tons escuros", count: 3 })));
-        expect(failure.code).toBe("business_rule_violation");
-        expect(failure.error).toBe("A IA de design não está configurada nesta plataforma. Peça ao administrador da plataforma para configurar a chave de IA.");
-        const raw = await apiError(theme.suggest(tenantId(), s.store.id, { prompt: "x" }));
-        expect(raw).toMatchObject({ status: 422, code: "business_rule_violation" });
-        return;
-      }
-
-      const first = expectOk(await suggestDesignsAction(null, form({ prompt: "loja de eletrônicos premium, tons escuros", count: 3 })));
-      const response = parse<SuggestResponse>(suggestResponseSchema, { suggestions: first.suggestions, expiresAt: first.expiresAt, notes: first.notes });
-      expect(response.suggestions.length).toBeGreaterThanOrEqual(1);
-      expect(response.suggestions.length).toBeLessThanOrEqual(3);
-      expect(isPreviewExpired(response.expiresAt)).toBe(false);
-      for (const suggestion of response.suggestions) {
-        // each suggestion is already normalized: the contrast mirror must not change it
-        expect(effectivePalette(suggestion.theme.palette).text).toBe(suggestion.theme.palette.text.toLowerCase());
-        expect(draftToTheme(themeToDraft(suggestion.theme)).success).toBe(true);
-        expect(withPreviewToken("https://loja.exemplo.com/x", suggestion.previewToken)).toContain("?preview=");
-      }
-
-      const one = expectOk(await suggestDesignsAction(null, form({ prompt: "moderna e colorida para público jovem", count: 1 })));
-      expect(one.suggestions).toHaveLength(1);
-
-      const withImage = parse<SuggestResponse>(suggestResponseSchema, await theme.suggest(tenantId(), s.store.id, { images: [TINY_PNG], count: 1 }));
-      expect(withImage.suggestions).toHaveLength(1);
-
-      // An unusable reference is a note or a mapped error, never an unhandled exception
-      const reference = await theme.suggest(tenantId(), s.store.id, { referenceUrl: "https://example.invalid/", prompt: "teste", count: 1 }).then(
-        (value) => ({ value }),
-        (error: unknown) => ({ error }),
-      );
-      if ("error" in reference) {
-        expect(reference.error).toBeInstanceOf(ApiError);
-        expect(friendlyError(reference.error as ApiError).message).not.toMatch(/erro inesperado/i);
-      } else {
-        expect(parse<SuggestResponse>(suggestResponseSchema, reference.value).notes.length).toBeGreaterThanOrEqual(0);
-      }
-
-      // The API's own validation (bypassing the dashboard's) maps to fields
-      const badCount = await apiError(theme.suggest(tenantId(), s.store.id, { prompt: "a", count: 4 }));
-      expect(badCount.status).toBe(400);
-      expect(apiFieldErrors(badCount.message)).toEqual({ count: "Escolha de 1 a 3 sugestões." });
-      const badImage = await apiError(theme.suggest(tenantId(), s.store.id, { images: ["data:image/png;base64,AAAAAAAAAAAAAAAAAAAAAAAA"] }));
-      expect(apiFieldErrors(badImage.message)).toEqual({ images: "Imagem 1: o arquivo não é uma imagem válida." });
-      const empty = await apiError(theme.suggest(tenantId(), s.store.id, {}));
-      expect(apiFieldErrors(empty.message)).toEqual({ _form: "Descreva a loja, envie uma imagem ou informe uma URL de referência." });
-      const badReference = await apiError(theme.suggest(tenantId(), s.store.id, { referenceUrl: "http://example.com", prompt: "a" }));
-      expect(badReference.status).toBe(400);
-
-      // Hourly limit (only when the API runs with a small DESIGN_AI_PER_HOUR; set TEST_DESIGN_AI_PER_HOUR to the same value)
-      const perHour = Number(process.env.TEST_DESIGN_AI_PER_HOUR ?? 0);
-      if (perHour > 0) {
-        let limited: ActionFailure | null = null;
-        for (let attempt = 0; attempt <= perHour && !limited; attempt += 1) {
-          const result = await suggestDesignsAction(null, form({ prompt: "limite", count: 1 }));
-          if (!result.ok) limited = result;
-        }
-        expect(limited, "the hourly limit was never reached").not.toBeNull();
-        expect(limited!.code).toBe("business_rule_violation");
-        expect(limited!.error).toMatch(/^Você atingiu o limite de sugestões por hora\. Tente novamente em \d+ minutos?\.$/);
-      }
     });
   });
 

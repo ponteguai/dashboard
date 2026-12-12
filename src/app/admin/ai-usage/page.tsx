@@ -53,7 +53,7 @@ export default async function AdminAiUsagePage({ searchParams }: { searchParams:
   const usage = await admin.aiUsage({ month, limit: request.fetchLimit, offset: request.offset });
   const { rows, info } = buildPageInfo(request, { items: usage.items, total: usage.total });
   const options = usageMonthOptions();
-  const unitCosts = `${formatBRL(usage.unitCostCents.aiReply)} por resposta + ${formatBRL(usage.unitCostCents.designRun)} por geração de design`;
+  const unitCosts = `${formatBRL(usage.unitCostCents.aiReply)} por resposta`;
 
   const columns: Column<AdminAiUsageRow>[] = [
     {
@@ -72,7 +72,6 @@ export default async function AdminAiUsagePage({ searchParams }: { searchParams:
       ),
     },
     { key: "replies", header: "Respostas de IA", cell: (row) => <UsageCell label={`Respostas de IA de ${row.tenant.name}`} usage={row.aiReplies} /> },
-    { key: "design", header: "Gerações de design", hideOnMobile: true, cell: (row) => <UsageCell label={`Gerações de design de ${row.tenant.name}`} usage={row.designRuns} /> },
     {
       key: "jobs",
       header: "Tarefas com problema",
@@ -114,9 +113,8 @@ export default async function AdminAiUsagePage({ searchParams }: { searchParams:
         </FilterSubmitButton>
       </form>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard label="Respostas de IA" value={usage.totals.aiReplies} hint={monthLabel(usage.month)} />
-        <StatCard label="Gerações de design" value={usage.totals.designRuns} hint={monthLabel(usage.month)} />
         <StatCard label="Custo estimado" value={formatBRL(usage.totals.estimatedCostCents)} hint="Estimativa" />
         <StatCard label="Tarefas de IA com problema" value={usage.totals.aiJobsDead + usage.totals.aiJobsFailed} hint={`${usage.totals.aiJobsDead} mortas · ${usage.totals.aiJobsFailed} com falha`} href="/admin/ai-jobs" />
       </div>

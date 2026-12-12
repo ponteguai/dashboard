@@ -224,7 +224,7 @@ export const invitationSchema = z.object({
 export const createdInvitationSchema = invitationSchema.extend({ token: z.string().min(20) });
 
 const planLimit = z.number().int().nullable();
-const planLimits = z.object({ stores: planLimit, members: planLimit, channels: planLimit, agents: planLimit, aiRepliesPerMonth: planLimit, designRunsPerMonth: planLimit });
+const planLimits = z.object({ stores: planLimit, members: planLimit, channels: planLimit, agents: planLimit, aiRepliesPerMonth: planLimit });
 export const planSchema = z.object({
   key: z.string(),
   name: z.string(),
@@ -255,7 +255,6 @@ export const billingOverviewSchema = z.object({
     channels: z.number().int().min(0),
     agents: z.number().int().min(0),
     aiReplies: z.number().int().min(0),
-    designRuns: z.number().int().min(0),
   }),
   monthlyPeriod: z.object({ start: iso, end: iso }),
   upcomingFee: z
@@ -352,17 +351,9 @@ export const storeThemeSchema = z.object({
   benefits: z.array(z.object({ title: z.string().min(1).max(30), text: z.string().max(80) })).max(4),
 });
 
-export const themeResponseSchema = z.object({ theme: storeThemeSchema.nullable(), aiEnabled: z.boolean() });
+export const themeResponseSchema = z.object({ theme: storeThemeSchema.nullable() });
 export const themeSaveSchema = z.object({ theme: storeThemeSchema.nullable() });
 export const themePreviewSchema = z.object({ token: z.string().min(20), expiresAt: iso, theme: storeThemeSchema, slug: z.string() });
-export const suggestResponseSchema = z.object({
-  suggestions: z
-    .array(z.object({ name: z.string().min(1).max(60), rationale: z.string().max(300), theme: storeThemeSchema, previewToken: z.string().min(20) }))
-    .min(1)
-    .max(3),
-  expiresAt: iso,
-  notes: z.array(z.string()),
-});
 
 export const dashboardSummarySchema = z.object({
   orders: z.object({
@@ -534,7 +525,6 @@ export const adminTenantDetailSchema = z.object({
     channels: tenantUsage,
     agents: tenantUsage,
     aiReplies: tenantUsage,
-    designRuns: tenantUsage,
   }),
   gmvByMonth: z.array(z.object({ month: z.string(), gmvCents: z.number().int(), orders: z.number().int().min(0) })),
   testOrders: z.number().int().min(0),

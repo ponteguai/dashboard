@@ -40,15 +40,16 @@ commite chaves reais.
 | `NEXT_PUBLIC_STOREFRONT_URL` | Base da vitrine: endereço público de cada loja (`<URL>/<slug>`), link de acompanhamento do cliente, prévias da aba Aparência e origem liberada na CSP (**build**). Não existe subdomínio da plataforma: a loja só tem esse endereço ou o domínio próprio verificado. |
 | `NEXT_PUBLIC_STOREFRONT_ORDER_PATH` | (opcional, **build**) caminho da página do pedido; padrão `/pedido/{token}`. |
 | `NEXT_PUBLIC_STORAGE_ORIGIN` | (opcional, **build**) origem do armazenamento para onde o navegador envia imagens (Supabase: `https://<ref>.supabase.co`); entra no `connect-src`/`img-src` da CSP. Sem ela, em produção, só a URL manual de imagem fica disponível. Veja "Envio de imagens". |
+| `STORE_MCP_URL` | (opcional, somente servidor, **execução**) endereço público do servidor MCP da Ponteguai (ex.: `https://mcp.ponteguai.com.br`, sem o caminho). Alimenta o prompt "Copiar prompt" da aba Aparência (`<URL>/stores/<slug>/mcp`). Sem ela, deriva `https://mcp.<host>` de `NEXT_PUBLIC_STOREFRONT_URL` (sem o `www.`); sem vitrine pública (localhost, IP) o prompt cita só o slug. |
 | `PORT`, `HOSTNAME` | Servidor `standalone`/Docker (padrões `3000` e `0.0.0.0` na imagem). |
 | `NEXT_PUBLIC_SENTRY_DSN` | (opcional, **build**) DSN do projeto `dashboard` no Sentry, único para o servidor (Node.js e edge) e para o navegador; o host de ingestão entra no `connect-src` da CSP. Vazio: Sentry desligado. Veja "Monitoramento de erros (Sentry)". |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | (opcional, **build**) nome do ambiente no Sentry (servidor e navegador). Padrão: `NODE_ENV`. |
 | `SENTRY_TRACES_SAMPLE_RATE` | (opcional, execução) fração (0 a 1) das requisições do servidor com *tracing*. Padrão `0` (o navegador nunca envia desempenho). |
 | `SENTRY_AUTH_TOKEN` | (opcional, só no **build**; nunca `NEXT_PUBLIC_`) envia os *source maps* ao Sentry (org `ponteguai`, projeto `dashboard`). Sem ele o build não toca no Sentry. |
-| `API_URL` + `TEST_BEARER_TOKEN` (+ `TEST_ADMIN_BEARER_TOKEN`, `TEST_FAKE_PAGARME_PORT`, `TEST_DATABASE_ADMIN_URL` + `TEST_PG_MODULE_DIR`, `TEST_MCP_URL`, `TEST_DESIGN_AI_PER_HOUR`, `TEST_UPLOADS_PER_STORE_PER_MINUTE`) | Só para `pnpm test:integration` (veja "Teste de contrato"). O painel **não** tem variável para administradores: quem é admin é decidido pela API (`PLATFORM_ADMIN_USER_IDS`). |
+| `API_URL` + `TEST_BEARER_TOKEN` (+ `TEST_ADMIN_BEARER_TOKEN`, `TEST_FAKE_PAGARME_PORT`, `TEST_DATABASE_ADMIN_URL` + `TEST_PG_MODULE_DIR`, `TEST_MCP_URL`, `TEST_UPLOADS_PER_STORE_PER_MINUTE`) | Só para `pnpm test:integration` (veja "Teste de contrato"). O painel **não** tem variável para administradores: quem é admin é decidido pela API (`PLATFORM_ADMIN_USER_IDS`). |
 
 `NEXT_PUBLIC_*` são lidas em **tempo de build** (entram no JavaScript do navegador e na CSP): mudar uma exige novo
-build (`pnpm build`, nova imagem Docker ou novo *deploy* na Vercel). Apenas `API_URL` e `CLERK_SECRET_KEY` são lidas na
+build (`pnpm build`, nova imagem Docker ou novo *deploy* na Vercel). Apenas `API_URL`, `CLERK_SECRET_KEY` e `STORE_MCP_URL` são lidas na
 execução. Veja "Deploying on Vercel" e "Docker".
 
 ### Link de acompanhamento do cliente
@@ -158,7 +159,7 @@ marcar pago, **dois envios** com transportadoras diferentes até `completed`, li
 segundo pedido → pagamentos → domínios → credenciais de pagamento (segredo nunca devolvido; senha do webhook só uma vez) →
 equipe (convite, reconvite, revogação, regras do último proprietário) → assinatura (cobrança desativada ou ativa) →
 agentes/canais/conversas/pedidos sob consulta → design da loja (tema, token de prévia, round trip PUT/GET/limpar, mapeamento
-de erros, sugestões da IA) → resumo do painel → mapeamento de erros (404, 400, 403/404 de outro tenant,
+de erros) → resumo do painel → mapeamento de erros (404, 400, 403/404 de outro tenant,
 401, 409, 422). Cada resposta é validada com zod (`src/test/integration/contract-schemas.ts`) **e** comparada em tempo de
 compilação com os tipos TypeScript usados pelo painel.
 
@@ -184,10 +185,6 @@ pnpm test:integration
   `pending` com um CNAME, **verificar** (módulo da API e Server Action) marca `active`, o duplicado é 409 no campo, um
   hostname inválido é recusado e mapeado, e remover/404. Em produção sem Vercel a adição responde 422 e o teste confere a
   mensagem mapeada. O Vercel real (registros A/CNAME/TXT de verdade) **não** é coberto.
-- Estúdio de IA: o teste lê `aiEnabled`. Sem chave de IA na API, verifica o erro 422 mapeado ("A IA de design não está
-  configurada…"); com a API apontando para um servidor compatível com OpenAI (falso, por exemplo), exige de 1 a 3
-  sugestões válidas (também com `count=1` e com imagem) e os erros 400 por campo. Para testar o limite por hora, rode a API
-  com `DESIGN_AI_PER_HOUR=<n>` e defina `TEST_DESIGN_AI_PER_HOUR=<n>` (o teste repete pedidos até receber o limite).
 - **Totais das listas**: produtos, clientes, pedidos, conversas e pedidos sob consulta têm o `X-Total-Count` conferido
   (com `q`, filtros, `limit`/`offset` e página além do fim) e alimentam `buildPageInfo`.
 - **Envio de imagens** (API com `STORAGE_PROVIDER=local`, só desenvolvimento): ticket pela Server Action real, validação do
@@ -397,7 +394,7 @@ Back-office da equipe da plataforma, visualmente distinto (faixa escura "Adminis
 - **Saúde da plataforma** (`/admin/health`; API `GET /v1/admin/health`): situação geral (Operacional / Degradada / Fora do
   ar) com os motivos em português, versão e tempo no ar da API, migrações aplicadas x disponíveis, servidor MCP, tarefas de
   IA mortas/com falha nas últimas 24 h com o último erro, domínios com falha, taxas em atraso e um cartão por integração
-  (banco, Redis, modelo de linguagem, modelo de design, WhatsApp/Evolution, e-mail, Stripe, armazenamento, domínios Vercel,
+  (banco, Redis, modelo de linguagem, WhatsApp/Evolution, e-mail, Stripe, armazenamento, domínios Vercel,
   Clerk, Sentry, MCP): configurada sim/não, dados de configuração (nunca segredos), selo do estado, último sucesso e último
   erro ("há 5 min", com a mensagem do provedor). Esses dois vêm da memória da instância da API que respondeu (zeram quando
   ela reinicia). «Testar agora» (modelo de linguagem — uma chamada mínima paga — e Evolution) faz uma verificação ao vivo,
@@ -412,9 +409,9 @@ Back-office da equipe da plataforma, visualmente distinto (faixa escura "Adminis
   recebida/enviada e conversas aguardando uma pessoa; filtros por situação, busca e «Só com atenção». A visão geral soma
   esses canais em "Precisa de atenção" (some se a API ainda não tiver a rota). Nunca mostra número de cliente.
 - **Uso de IA** (`/admin/ai-usage?month=AAAA-MM`; API `GET /v1/admin/ai-usage`): seletor dos últimos 12 meses (horário
-  de Brasília), totais do mês (respostas, gerações de design, **custo estimado**, tarefas com problema) e ranking por
+  de Brasília), totais do mês (respostas, **custo estimado**, tarefas com problema) e ranking por
   empresa com barra de % do limite do plano atual: a partir de 80% "Perto do limite", a partir de 100% "Deveria subir de
-  plano". O custo é uma estimativa da API (R$ 0,02 por resposta + R$ 0,30 por geração), não a fatura dos provedores.
+  plano". O custo é uma estimativa da API (R$ 0,02 por resposta), não a fatura dos provedores.
   Regras puras em `lib/domain/admin-insights.ts`.
   + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período), **Planos** e **Busca**.
 - **Busca** (`/admin/search?q=`; API `GET /v1/admin/search`): a caixa "Loja, domínio, e-mail ou ID" no cabeçalho de toda
@@ -528,9 +525,9 @@ operam a empresa **com a função de quem entrou**. Vem **desligado por padrão*
   `owner`; o último proprietário não pode ser rebaixado nem removido. Convites (admin/operador/suporte): o link
   `${NEXT_PUBLIC_APP_URL}/invite?token=...` aparece **uma única vez** (a API também envia por e-mail). 402 mostra o CTA
   para `/settings/billing`.
-- **`/settings/billing`** (`billing:manage`): visão geral (`GET /v1/billing`), planos (cada card lista os seis limites, "Ilimitado" quando
-  `null`), uso x limites das seis dimensões do plano (lojas, membros incluindo convites pendentes, números de WhatsApp, agentes de IA e, por
-  mês, respostas da IA e gerações de design com IA, com a data de renovação de `monthlyPeriod.end`; barra âmbar a partir de 80 % e vermelha
+- **`/settings/billing`** (`billing:manage`): visão geral (`GET /v1/billing`), planos (cada card lista os cinco limites, "Ilimitado" quando
+  `null`), uso x limites das cinco dimensões do plano (lojas, membros incluindo convites pendentes, números de WhatsApp, agentes de IA e, por
+  mês, respostas da IA, com a data de renovação de `monthlyPeriod.end`; barra âmbar a partir de 80 % e vermelha
   com link de upgrade no limite), taxa acumulada (a taxa sobre faturamento entra como segunda linha na mesma fatura de renovação),
   histórico (`/billing/fees`). Assinar = `POST /billing/checkout` e redirecionamento (a URL do Stripe só é aceita se for
   `https`); quem já tem assinatura ativa usa o portal (`POST /billing/portal`). Sem Stripe configurado na API
@@ -637,30 +634,19 @@ providerId, dnsInstructions: [{ type: CNAME|A|TXT, host, value, purpose }], veri
   *deploy* e peça para clicarem em Verificar e atualizarem o DNS.
 - O endereço público da loja (`<URL da vitrine>/<slug>`, ou o domínio próprio quando ativo) continua sendo mostrado na aba.
 
-### Aparência da loja (estúdio de IA)
+### Aparência da loja
 
-Aba **Aparência** em `/stores/[id]?tab=appearance` (escrita exige `stores:manage`; os demais papéis veem só o design atual).
+Aba **Aparência** em `/stores/[id]?tab=appearance` (escrita exige `stores:manage`; os demais papéis veem o design atual e o card do prompt).
 
 - **Design atual**: resumo (paleta, fonte, layout), prévia ao vivo da **vitrine real** em um `<iframe>` (alternância
   desktop/celular) e "Voltar ao padrão" (`PUT /stores/:id/theme` com `null`, com confirmação). Sem design salvo, a prévia
   é a vitrine pura; com design, usa um token de prévia do tema salvo.
-- **Estúdio de IA** (só quando `aiEnabled`; senão uma nota explica que o administrador da plataforma precisa configurar a
-  chave de IA): descrição (até 1500 caracteres), até 3 imagens, URL de referência e quantidade (1–3). As imagens são
-  **redimensionadas e comprimidas no navegador** antes de seguirem em base64 pela Server Action (veja "Limite de corpo da
-  requisição" abaixo): lado máximo 1600 px, recodificadas em JPEG (o que também remove EXIF e metadados), com qualidade
-  decrescente (0,85 → 0,4, e lados de 1280/1024/800/640 px se preciso) até caberem na **cota da requisição**: no máximo
-  **3,5 MB** de base64 somando as imagens (a cota é repartida entre as vagas livres, e nunca passa de 1,5 MB por imagem,
-  o limite da API). A tela mostra, por imagem, as dimensões e "tamanho original → final" e, no total, o tamanho final do
-  envio. Arquivos de até **20 MB** são aceitos (arrastados, escolhidos ou colados com Ctrl+V); acima disso, vazios, HEIC/HEIF
-  (fotos do iPhone: o navegador não decodifica, a mensagem ensina a converter), SVG/GIF/AVIF e imagens corrompidas ou
-  grandes demais (100 megapixels) recebem uma mensagem em pt-BR. A lógica pura está em `lib/domain/image-resize.ts` (dimensões,
-  escada de qualidade, estimativas de tamanho) e `lib/domain/image-prepare.ts` (laço de compressão, com o canvas atrás da
-  interface `ImageCodec`; a implementação do navegador é `components/appearance/canvas-codec.ts`). Os dados das imagens
-  nunca são registrados em log. A geração leva de 20 a 60 s (timeout de 2 min no cliente da API); a UI mostra o
-  progresso em uma região `aria-live`.
-- **Resultados**: até 3 cartões, cada um com prévia (iframe preguiçoso, `sandbox="allow-scripts allow-same-origin"`,
-  `referrerPolicy="no-referrer"`), "Aplicar este design", "Ajustar manualmente" (carrega no editor) e "Descartar". Os
-  tokens de prévia valem 30 min (`expiresAt`): ao expirar, um aviso oferece renovar as prévias (`POST /theme/preview`).
+- **Quer uma loja mais personalizada?** (`components/appearance/custom-frontend-card.tsx`): um prompt pronto (`lib/domain/frontend-prompt.ts`)
+  que o dono cola em uma ferramenta de IA (ChatGPT, Claude, Lovable, Cursor, v0...) para ela se conectar ao servidor MCP público
+  da Ponteguai (`<STORE_MCP_URL>/stores/<slug>/mcp`), ler o catálogo real e gerar um site que usa a API. O botão **Copiar prompt**
+  copia o texto (se a área de transferência não estiver disponível, o texto é selecionado para copiar à mão). O dono publica o
+  site onde quiser e cadastra o endereço em "Origens permitidas" (aba Configurações); com um front externo cadastrado a
+  plataforma deixa de exibir a loja e ela não pode ter domínio próprio, e o card avisa que o design manual não é visto pelos compradores.
 - **Editor manual**: paleta (cor + hex validado, com o mesmo aviso de contraste que a API corrige automaticamente), fontes,
   raio, densidade, layout, textos do destaque, seções (ligar/desligar e mover), "sobre" e até 4 vantagens; a prévia é
   reemitida com debounce de ~800 ms e os erros da API (`theme.hero.headline: …`) viram erros por campo.
@@ -798,12 +784,10 @@ funcionando como alternativa.
    token é recusado com 401). *Previews* (`*.vercel.app`) só fazem login se a instância de desenvolvimento do Clerk e a
    `CLERK_AUTHORIZED_PARTIES` da API de teste listarem a origem; use chaves `pk_test` no ambiente Preview.
 6. **Limite de corpo da requisição**: funções da Vercel recusam corpos acima de **4,5 MB** com 413
-   (`FUNCTION_PAYLOAD_TOO_LARGE`; existe um opt-in beta de 20 MiB, que não usamos). O único Server Action com corpo grande é o
-   do estúdio de IA (imagens de referência em base64): o navegador reduz as imagens a no máximo **3,5 MB** no total
-   (veja "Aparência da loja") e `next.config.ts` define `serverActions.bodySizeLimit: "4mb"`. Os demais envios de arquivo
-   (produtos, logo) vão **direto do navegador para o Supabase** por URL assinada e não passam pelo painel; formulários normais são pequenos.
-7. **Duração**: o estúdio de IA espera até 2 min pelo modelo; `stores/[id]/page.tsx` declara `maxDuration = 120`
-   (o padrão com *Fluid compute* já é 300 s).
+   (`FUNCTION_PAYLOAD_TOO_LARGE`). Nenhum Server Action recebe corpo grande: os envios de arquivo
+   (produtos, logo) vão **direto do navegador para o Supabase** por URL assinada e não passam pelo painel; formulários normais são pequenos
+   (vale o limite padrão de 1 MB dos Server Actions).
+7. **Duração**: nenhuma página declara `maxDuration`; vale o padrão da Vercel (com *Fluid compute*, 300 s).
 8. **`output: 'standalone'`**: `next.config.ts` só o ativa **fora** da Vercel (`process.env.VERCEL` é definido nos builds
    dela): a Vercel empacota as funções sozinha, e a documentação dela não pede o modo *standalone*. O build do Docker não muda.
 9. **Saúde**: `GET /api/health` é público e fora do middleware do Clerk (`src/proxy.ts`). Em *previews* a *Deployment

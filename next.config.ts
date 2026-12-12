@@ -14,12 +14,6 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   env: { NEXT_PUBLIC_SENTRY_RELEASE: version },
-  experimental: {
-    // The AI design studio posts up to 3 reference images in one Server Action. The browser downsizes them to a total of
-    // ~3.5 MB (see lib/domain/image-resize.ts), under this limit and under Vercel's 4.5 MB request body limit.
-    // Every other upload goes straight from the browser to storage, so nothing else needs a bigger body.
-    serverActions: { bodySizeLimit: "4mb" },
-  },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders(cspOptionsFromEnv()) }];
   },

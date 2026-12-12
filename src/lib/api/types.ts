@@ -483,8 +483,6 @@ export interface StoreTheme {
 
 export interface ThemeResponse {
   theme: StoreTheme | null;
-  /** Whether the platform has an AI model configured. */
-  aiEnabled: boolean;
 }
 
 export interface ThemePreview {
@@ -493,28 +491,6 @@ export interface ThemePreview {
   expiresAt: string;
   theme: StoreTheme;
   slug: string;
-}
-
-export interface DesignSuggestion {
-  name: string;
-  rationale: string;
-  theme: StoreTheme;
-  previewToken: string;
-}
-
-export interface SuggestRequest {
-  prompt?: string;
-  /** `data:image/(png|jpeg|webp);base64,...`, at most 3, 1.5 MB each. */
-  images?: string[];
-  referenceUrl?: string;
-  count?: number;
-}
-
-export interface SuggestResponse {
-  suggestions: DesignSuggestion[];
-  expiresAt: string;
-  /** What could not be read from the reference, etc. */
-  notes: string[];
 }
 
 // ---- Dashboard
@@ -584,11 +560,9 @@ export interface PlanLimits {
   agents: number | null;
   /** Messages the AI agents send per calendar month (Brazil, UTC-3). */
   aiRepliesPerMonth: number | null;
-  /** Successful AI design-studio generations per calendar month. */
-  designRunsPerMonth: number | null;
 }
 
-/** What is in use against the plan; `aiReplies` and `designRuns` are counted in the current month. */
+/** What is in use against the plan; `aiReplies` is counted in the current month. */
 export interface PlanUsage {
   stores: number;
   /** Includes pending invitations (they hold a seat). */
@@ -596,7 +570,6 @@ export interface PlanUsage {
   channels: number;
   agents: number;
   aiReplies: number;
-  designRuns: number;
 }
 
 export interface PlanView {
@@ -626,7 +599,7 @@ export interface BillingOverview {
     cancelAtPeriodEnd: boolean;
   } | null;
   usage: PlanUsage;
-  /** The calendar month in Brazil that the monthly counters (`aiReplies`, `designRuns`) belong to. */
+  /** The calendar month in Brazil that the monthly counter (`aiReplies`) belongs to. */
   monthlyPeriod: { start: string; end: string };
   upcomingFee: {
     periodStart: string;
@@ -939,7 +912,6 @@ export interface AdminAiUsageRow {
   /** The company's plan today (also for past months). */
   plan: { key: string; name: string };
   aiReplies: { used: number; limit: number | null; percentUsed: number | null };
-  designRuns: { used: number; limit: number | null; percentUsed: number | null };
   aiJobs: { dead: number; failed: number };
   /** An estimate from assumed unit costs, not a provider bill. */
   estimatedCostCents: number;
@@ -950,8 +922,8 @@ export interface AdminAiUsage {
   month: string;
   periodStart: string;
   periodEnd: string;
-  unitCostCents: { aiReply: number; designRun: number };
-  totals: { tenants: number; aiReplies: number; designRuns: number; aiJobsDead: number; aiJobsFailed: number; estimatedCostCents: number };
+  unitCostCents: { aiReply: number };
+  totals: { tenants: number; aiReplies: number; aiJobsDead: number; aiJobsFailed: number; estimatedCostCents: number };
   items: AdminAiUsageRow[];
 }
 
@@ -1073,7 +1045,7 @@ export interface CreatePlanInput {
   stripePriceId?: string;
 }
 
-/** `PATCH /v1/admin/billing/plans/:id` (`limits` replaces all six; the key never changes). */
+/** `PATCH /v1/admin/billing/plans/:id` (`limits` replaces all five; the key never changes). */
 export interface UpdatePlanInput {
   name?: string;
   description?: string | null;

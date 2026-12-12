@@ -15,14 +15,13 @@ export const PLAN_FEE_BPS_MAX = 10_000;
 export const PLAN_PRICE_MIN_CENTS = 100;
 export const PLAN_PRICE_MAX_CENTS = 100_000_000;
 
-/** The six limits, in display order, with the form labels and the short ones of the list. */
+/** The five limits, in display order, with the form labels and the short ones of the list. */
 export const PLAN_LIMIT_FIELDS: ReadonlyArray<{ key: keyof PlanLimits; label: string; short: string; hint?: string }> = [
   { key: "stores", label: "Lojas", short: "Lojas" },
   { key: "members", label: "Membros da equipe", short: "Membros", hint: "Convites pendentes ocupam uma vaga." },
   { key: "channels", label: "Números de WhatsApp", short: "WhatsApp" },
   { key: "agents", label: "Agentes de IA", short: "Agentes" },
   { key: "aiRepliesPerMonth", label: "Respostas da IA por mês", short: "Respostas IA/mês", hint: "Mensagens enviadas pelos agentes no mês; no limite, a conversa passa para a equipe." },
-  { key: "designRunsPerMonth", label: "Gerações de design com IA por mês", short: "Designs IA/mês", hint: "Só contam as gerações concluídas." },
 ];
 
 /** Form field names of a limit: the number and its "Ilimitado" checkbox. */

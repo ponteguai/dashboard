@@ -10,7 +10,8 @@ import { StoreTestBanner, TestModeBadge } from "@/components/stores/test-mode-ba
 import { StatusBadge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { CurrentDesign } from "@/components/appearance/current-design";
-import { DesignStudio } from "@/components/appearance/design-studio";
+import { CustomFrontendCard } from "@/components/appearance/custom-frontend-card";
+import { ManualDesign } from "@/components/appearance/manual-design";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -23,14 +24,12 @@ import { theme as themeApi } from "@/lib/api/theme";
 import type { CredentialStatus, Store } from "@/lib/api/types";
 import { getSession } from "@/lib/auth/session";
 import { firstParam, type SearchParams } from "@/lib/domain/pagination";
+import { mcpBaseFromEnv, storeMcpUrl } from "@/lib/domain/frontend-prompt";
 import { platformAddressLabel, previewBaseUrl, trackingUrlConfigFromEnv, withPreviewToken } from "@/lib/domain/urls";
 import { storeTestWarning } from "@/lib/domain/test-mode";
 import { uploadsConfigFromEnv } from "@/lib/domain/uploads";
 
 export const metadata: Metadata = { title: "Loja" };
-
-// The AI design studio (a Server Action posted from this page) waits up to 2 minutes for the model; Vercel reads this as the function's max duration
-export const maxDuration = 120;
 
 const TABS = ["settings", "appearance", "products", "domains", "payments"] as const;
 type Tab = (typeof TABS)[number];
@@ -129,8 +128,9 @@ async function Appearance({ store, tenantId, canManage }: { store: Store; tenant
   return (
     <div className="space-y-6">
       <CurrentDesign key={previewUrl ?? "none"} storeId={store.id} theme={themeData.theme} configured={base !== null} previewUrl={previewUrl} canManage={canManage} />
+      <CustomFrontendCard slug={store.slug} storeName={store.name} mcpUrl={storeMcpUrl(mcpBaseFromEnv(), store.slug)} allowedOrigins={store.allowedOrigins} />
       {canManage ? (
-        <DesignStudio storeId={store.id} aiEnabled={themeData.aiEnabled} savedTheme={themeData.theme} brandColor={store.primaryColor} storefrontBase={base} />
+        <ManualDesign storeId={store.id} savedTheme={themeData.theme} brandColor={store.primaryColor} storefrontBase={base} />
       ) : (
         <Alert tone="info">Somente proprietários e administradores podem alterar o design da loja.</Alert>
       )}
