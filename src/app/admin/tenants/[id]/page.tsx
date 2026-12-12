@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AuditList } from "@/components/audit/audit-list";
 import { GmvChart } from "@/components/admin/gmv-chart";
+import { TenantDeletion } from "@/components/admin/tenant-deletion";
 import { TenantSuspension } from "@/components/admin/tenant-suspension";
 import { Alert } from "@/components/ui/alert";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -24,10 +25,13 @@ export const metadata: Metadata = { title: "Empresa" };
 export default async function AdminTenantPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   // Reading a tenant is audited by the API (admin.tenant.viewed, in the tenant's own trail)
-  const detail = await admin.tenant(id).catch((error: unknown) => {
-    if (isApiError(error) && (error.status === 404 || error.status === 400)) notFound();
-    throw error;
-  });
+  const [detail, deletion] = await Promise.all([
+    admin.tenant(id).catch((error: unknown) => {
+      if (isApiError(error) && (error.status === 404 || error.status === 400)) notFound();
+      throw error;
+    }),
+    admin.tenantDeletion(id).catch(() => null),
+  ]);
   const { tenant, subscription, plan, usage } = detail;
   const suspended = tenant.status === "suspended";
   const status = tenantStatusMeta(tenant.status);
@@ -41,7 +45,7 @@ export default async function AdminTenantPage({ params }: { params: Promise<{ id
         back={{ href: "/admin/tenants", label: "Empresas" }}
         meta={<Badge tone={status.tone}>{status.label}</Badge>}
         description={`Criada em ${formatDateTime(tenant.createdAt)} · Última atividade: ${detail.lastActivityAt ? formatDateTime(detail.lastActivityAt) : "nenhuma"}`}
-        actions={<TenantSuspension tenantId={tenant.id} tenantName={tenant.name} suspended={suspended} />}
+        actions={deletion ? null : <TenantSuspension tenantId={tenant.id} tenantName={tenant.name} suspended={suspended} />}
       />
 
       {suspended ? (
@@ -211,6 +215,8 @@ export default async function AdminTenantPage({ params }: { params: Promise<{ id
           </CardHeader>
           {detail.recentAudit.length === 0 ? <CardContent className="text-sm text-muted-foreground">Nenhuma atividade registrada.</CardContent> : <AuditList logs={detail.recentAudit} linkEntities={false} />}
         </Card>
+
+        <TenantDeletion tenantId={tenant.id} tenantName={tenant.name} suspended={suspended} initial={deletion} />
       </div>
     </>
   );
