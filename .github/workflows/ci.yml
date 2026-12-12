@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the check compares the version with the release tags
           persist-credentials: false
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The pnpm version comes from "packageManager" in package.json
       - uses: pnpm/action-setup@v4
@@ -112,7 +112,7 @@ jobs:
     steps:
       # The repositories must be siblings: the e2e imports the shared harness from ../ponteguai-api/e2e
       - name: Check out this repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: ponteguai-dashboard
           persist-credentials: false
@@ -120,7 +120,7 @@ jobs:
       # The repository is `api` on GitHub; it is checked out into `ponteguai-api` because the e2e imports ../ponteguai-api/e2e
       # REPOS_TOKEN: a token with read access to that repository (the default token only reaches this repository)
       - name: Check out the API (stack and shared harness)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/api
           token: ${{ secrets.REPOS_TOKEN }}
@@ -189,7 +189,7 @@ jobs:
     needs: quality
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v3
 
