@@ -1024,6 +1024,72 @@ export interface GrantPlanInput {
   planKey: string;
   reason: string;
   expiresAt?: string;
+// ---- Announcements (platform admin: service notices e-mailed to the companies' owners)
+
+export type AnnouncementAudience = "all_active" | "plan" | "tenants";
+export type AnnouncementRecipientRoles = "owners" | "owners_admins";
+export type AnnouncementStatus = "draft" | "sending" | "sent" | "failed";
+
+/** `GET /v1/admin/announcements[/:id]`. */
+export interface AdminAnnouncement {
+  id: string;
+  subject: string;
+  /** Plain text with markdown-lite rules (paragraphs, `- ` bullets, `# ` heading, `**bold**`, links); the API escapes it. */
+  body: string;
+  audience: AnnouncementAudience;
+  planKeys: string[];
+  tenantIds: string[];
+  recipientRoles: AnnouncementRecipientRoles;
+  /** Only for `plan` / `tenants`: suspended companies are excluded unless true. */
+  includeSuspended: boolean;
+  status: AnnouncementStatus;
+  /** Clerk user id of the admin who wrote it. */
+  createdBy: string;
+  sendRequestedAt: string | null;
+  /** When the last delivery finished. */
+  sentAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  counts: { recipients: number; sent: number; failed: number; pending: number };
+}
+
+export interface AdminAnnouncementFailure {
+  tenantId: string;
+  tenantName: string | null;
+  email: string;
+  /** `pending`: failed an attempt and will be tried again. */
+  status: "pending" | "failed";
+  attempts: number;
+  error: string | null;
+  updatedAt: string;
+}
+
+export interface AdminAnnouncementDetail extends AdminAnnouncement {
+  /** Drafts only: who would receive it right now (`emails` is what `send` must confirm). */
+  audienceSize: { companies: number; emails: number } | null;
+  /** Up to 100, most recent first. */
+  failures: AdminAnnouncementFailure[];
+}
+
+/** `POST /v1/admin/announcements`. */
+export interface CreateAnnouncementInput {
+  subject: string;
+  body: string;
+  audience: AnnouncementAudience;
+  planKeys?: string[];
+  tenantIds?: string[];
+  recipientRoles?: AnnouncementRecipientRoles;
+  includeSuspended?: boolean;
+}
+
+/** `PATCH /v1/admin/announcements/:id` (drafts only). */
+export type UpdateAnnouncementInput = Partial<CreateAnnouncementInput>;
+
+/** `POST /v1/admin/announcements/:id/preview`: the e-mail exactly as sent. */
+export interface AdminAnnouncementPreview {
+  subject: string;
+  html: string;
+  text: string;
 }
 
 // ---- AI access (authenticated MCP server)

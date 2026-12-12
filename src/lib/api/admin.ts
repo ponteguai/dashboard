@@ -2,6 +2,9 @@ import { apiFetch, apiFetchMeta, apiFetchPage } from "./client";
 import { normalizeAdminOverview, normalizeAdminTenant } from "./normalize";
 import type {
   AdminAiJob,
+  AdminAnnouncement,
+  AdminAnnouncementDetail,
+  AdminAnnouncementPreview,
   AdminAuditLog,
   AdminDomain,
   AdminFeePeriod,
@@ -15,9 +18,11 @@ import type {
   AdminTenantPlanGrants,
   AdminTenantRow,
   AuditLogFilters,
+  CreateAnnouncementInput,
   CreatePlanInput,
   GrantPlanInput,
   ResolveRefundInput,
+  UpdateAnnouncementInput,
   UpdatePlanInput,
 } from "./types";
 
@@ -92,4 +97,30 @@ export const admin = {
 
   /** Ends the active grant now: the tenant goes back to its subscription's plan or the default plan. */
   revokePlanGrant: (tenantId: string) => apiFetch<AdminPlanGrant>(`/admin/tenants/${tenantId}/plan-grant/revoke`, { method: "POST" }),
+  announcements: (params: Paging & { status?: string } = {}) => apiFetchPage<AdminAnnouncement>("/admin/announcements", { query: { ...params } }),
+
+  /** For a draft, `audienceSize` is who would receive it right now. */
+  announcement: (announcementId: string) => apiFetch<AdminAnnouncementDetail>(`/admin/announcements/${announcementId}`),
+
+  /** A retry with the same `Idempotency-Key` returns the draft it already made. */
+  createAnnouncement: (input: CreateAnnouncementInput, idempotencyKey: string) =>
+    apiFetch<AdminAnnouncement>("/admin/announcements", { method: "POST", body: input, headers: { "Idempotency-Key": idempotencyKey } }),
+
+  updateAnnouncement: (announcementId: string, input: UpdateAnnouncementInput) =>
+    apiFetch<AdminAnnouncement>(`/admin/announcements/${announcementId}`, { method: "PATCH", body: input }),
+
+  /** Renders the e-mail; sends nothing. */
+  previewAnnouncement: (announcementId: string) => apiFetch<AdminAnnouncementPreview>(`/admin/announcements/${announcementId}/preview`, { method: "POST" }),
+
+  /** Sends it (subject `[TESTE] `) only to the signed-in admin's own e-mail. */
+  testAnnouncement: (announcementId: string) => apiFetch<{ sentTo: string }>(`/admin/announcements/${announcementId}/test`, { method: "POST" }),
+
+  /**
+   * Starts sending in the background. `expectedRecipients` is the number of e-mails the admin confirmed (409 when the
+   * audience changed); a second call changes nothing and answers with `Idempotent-Replayed: true`.
+   */
+  async sendAnnouncement(announcementId: string, expectedRecipients: number): Promise<{ announcement: AdminAnnouncement; replayed: boolean }> {
+    const { data, headers } = await apiFetchMeta<AdminAnnouncement>(`/admin/announcements/${announcementId}/send`, { method: "POST", body: { expectedRecipients } });
+    return { announcement: data, replayed: headers.get("idempotent-replayed") === "true" };
+  },
 };

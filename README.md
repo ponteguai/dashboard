@@ -377,7 +377,7 @@ Back-office da equipe da plataforma, visualmente distinto (faixa escura "Adminis
 - **Telas**: Visão geral, Empresas (busca, status, plano, paginação com total), Detalhe da empresa (perfil, membros, lojas
   e domínios, assinatura, uso x limites (as seis dimensões, com os contadores mensais), GMV por mês em barras acessíveis, tarefas de IA, atividade recente, **suspender /
   reativar** com motivo obrigatório e confirmação, auditado), Auditoria (todas as empresas), Tarefas de IA (`dead|failed`
-  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período) e **Planos**.
+  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período), **Planos** e **Comunicados**.
 - **Planos** (`/admin/plans`, `/admin/plans/new`, `/admin/plans/[id]`; API `/v1/admin/billing/plans`): lista por
   `sortOrder` com status (Ativo / Arquivado / Padrão), preço mensal atual, taxa em %, limites, teste e assinantes. O
   formulário recebe a taxa em percentual («2», «1,5» → `feeBps` = percentual × 100, de 0 a 100%), cada um dos seis limites
@@ -399,6 +399,16 @@ Back-office da equipe da plataforma, visualmente distinto (faixa escura "Adminis
   plano (Concedido / Assinatura / Padrão) e o dono vê em `/settings/billing` "Plano concedido pela plataforma até
   dd/mm/aaaa" (ou "sem data de término"). Regras puras em `lib/domain/plan-grants.ts`, formulário em
   `lib/schemas/plan-grants.ts`.
+- **Comunicados** (`/admin/announcements`, `/admin/announcements/new`, `/admin/announcements/[id]`, `.../[id]/edit`; API
+  `/v1/admin/announcements`): avisos por e-mail aos responsáveis pelas lojas (manutenção, novos preços). Lista com
+  situação (Rascunho / Enviando / Enviado / Falhou), público e enviados/falhas. O rascunho tem assunto, mensagem (texto
+  simples: parágrafos, «- » listas, «# » título, **negrito**, links; a API escapa tudo e acrescenta o rodapé) e público:
+  todas as empresas ativas, por plano (`GET /v1/admin/billing/plans`) ou empresas específicas (busca por nome), só
+  proprietários ou proprietários e administradores, suspensas só se marcado. No detalhe: «Pré-visualizar» (o e-mail
+  renderizado num iframe com `sandbox`), «Enviar teste para mim» e «Enviar», com confirmação que diz quantos e-mails e
+  empresas recebem; o envio manda `expectedRecipients` (409 "O público mudou" se mudou). Enviando, a página se atualiza a
+  cada 5 s e mostra progresso, contadores e as falhas de entrega. Regras em `lib/domain/announcements.ts`, formulários em
+  `lib/schemas/admin-announcements.ts`.
 - **Reembolsos pendentes** (`/admin/refunds?status=pending|succeeded|failed`, com `X-Total-Count`): a fila dos reembolsos
   pelo gateway que o Pagar.me nunca confirmou (mais antigos primeiro; ver o link no detalhe da empresa). Cada item traz
   `resolvable` (pendente há mais de 15 min); os que ainda não podem mostram "Resolvível em N min". **Resolver** abre um
