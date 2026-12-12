@@ -1,12 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import * as Sentry from "@sentry/nextjs";
 import "./globals.css";
 
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   // A new error instance means the retry failed again, which re-enables the button
   const [retried, setRetried] = useState<Error | null>(null);
   const retrying = retried === error;
+
+  useEffect(() => {
+    Sentry.captureException(error);
+  }, [error]);
 
   return (
     <html lang="pt-BR">

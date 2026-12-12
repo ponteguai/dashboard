@@ -41,6 +41,11 @@ commite chaves reais.
 | `NEXT_PUBLIC_STOREFRONT_ORDER_PATH` | (opcional, **build**) caminho da página do pedido; padrão `/pedido/{token}`. |
 | `NEXT_PUBLIC_STORAGE_ORIGIN` | (opcional, **build**) origem do armazenamento para onde o navegador envia imagens (Supabase: `https://<ref>.supabase.co`); entra no `connect-src`/`img-src` da CSP. Sem ela, em produção, só a URL manual de imagem fica disponível. Veja "Envio de imagens". |
 | `PORT`, `HOSTNAME` | Servidor `standalone`/Docker (padrões `3000` e `0.0.0.0` na imagem). |
+| `SENTRY_DSN` | (opcional, somente servidor, **execução**) DSN do projeto `dashboard` no Sentry (Node.js e edge). Vazio: Sentry desligado. Veja "Monitoramento de erros (Sentry)". |
+| `NEXT_PUBLIC_SENTRY_DSN` | (opcional, **build**) DSN usado pelo navegador (em geral o mesmo valor); o host de ingestão entra no `connect-src` da CSP. Vazio: nada é enviado do navegador. |
+| `SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | (opcional, execução / **build**) nome do ambiente no Sentry. Padrão: `NODE_ENV`. |
+| `SENTRY_TRACES_SAMPLE_RATE` | (opcional, execução) fração (0 a 1) das requisições do servidor com *tracing*. Padrão `0` (o navegador nunca envia desempenho). |
+| `SENTRY_AUTH_TOKEN` | (opcional, só no **build**; nunca `NEXT_PUBLIC_`) envia os *source maps* ao Sentry (org `ponteguai`, projeto `dashboard`). Sem ele o build não toca no Sentry. |
 | `API_URL` + `TEST_BEARER_TOKEN` (+ `TEST_ADMIN_BEARER_TOKEN`, `TEST_FAKE_PAGARME_PORT`, `TEST_DATABASE_ADMIN_URL` + `TEST_PG_MODULE_DIR`, `TEST_MCP_URL`, `TEST_DESIGN_AI_PER_HOUR`, `TEST_UPLOADS_PER_STORE_PER_MINUTE`) | Só para `pnpm test:integration` (veja "Teste de contrato"). O painel **não** tem variável para administradores: quem é admin é decidido pela API (`PLATFORM_ADMIN_USER_IDS`). |
 
 `NEXT_PUBLIC_*` são lidas em **tempo de build** (entram no JavaScript do navegador e na CSP): mudar uma exige novo
@@ -675,20 +680,40 @@ Cabeçalhos definidos em `src/lib/security/headers.ts` (aplicados por `next.conf
 
 | Cabeçalho | Valor / motivo |
 |---|---|
-| `Content-Security-Policy` | `src/lib/security/csp.ts`: `default-src 'self'`; scripts do Next (inline, sem nonce) e do Clerk (`*.clerk.accounts.dev`, `*.clerk.com`, o host da chave publicável, Cloudflare Turnstile); `connect-src` só `self` + Clerk (o navegador **não** chama a API: Server Actions e Server Components chamam); `img-src` aceita `https:` (fotos e logos dos tenants); `frame-src` só Clerk, Turnstile e a vitrine configurada; `frame-ancestors 'none'`; `object-src 'none'`; `form-action 'self'`. Em desenvolvimento libera `unsafe-eval`, `ws:` e `localhost`. |
+| `Content-Security-Policy` | `src/lib/security/csp.ts`: `default-src 'self'`; scripts do Next (inline, sem nonce) e do Clerk (`*.clerk.accounts.dev`, `*.clerk.com`, o host da chave publicável, Cloudflare Turnstile); `connect-src` só `self` + Clerk (+ o armazenamento de imagens e o host do Sentry, quando configurados) (o navegador **não** chama a API: Server Actions e Server Components chamam); `img-src` aceita `https:` (fotos e logos dos tenants); `frame-src` só Clerk, Turnstile e a vitrine configurada; `frame-ancestors 'none'`; `object-src 'none'`; `form-action 'self'`. Em desenvolvimento libera `unsafe-eval`, `ws:` e `localhost`. |
 | `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` |
 | `X-Content-Type-Options` / `X-Frame-Options` | `nosniff` / `DENY` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | câmera, microfone, geolocalização, pagamento, USB e *topics* desativados |
 | `Cross-Origin-Opener-Policy` | `same-origin-allow-popups` (mantém o login social do Clerk em popup) |
 
-A CSP é montada **em tempo de build** com `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` e `NEXT_PUBLIC_STOREFRONT_*`: ao mudar
+A CSP é montada **em tempo de build** com `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `NEXT_PUBLIC_STOREFRONT_*` e, se existir,
+`NEXT_PUBLIC_SENTRY_DSN` (só o host de ingestão do DSN entra no `connect-src`, nunca a chave): ao mudar
 essas variáveis é preciso gerar o build de novo. Limitação: `script-src` mantém `'unsafe-inline'` (scripts de
 inicialização do Next sem nonce). Também: `robots: noindex`; nenhum `dangerouslySetInnerHTML`; nenhuma variável secreta
 usa o prefixo `NEXT_PUBLIC_`; o token de sessão só existe no servidor; a chave secreta do Pagar.me é somente-escrita e a
 senha do webhook é mostrada uma única vez, logo após salvar, e não é guardada. Para reportar vulnerabilidades, veja
 `SECURITY.md`.
 
+### Monitoramento de erros (Sentry)
+
+`@sentry/nextjs` (organização `ponteguai`, projeto `dashboard`), com a mesma convenção da API (`SENTRY_DSN`,
+`SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`; *release* = `version` do `package.json`, a mesma no servidor e no
+navegador). **Sem DSN tudo é *no-op*** (desenvolvimento, testes, CI): o SDK nem é inicializado.
+
+- **Onde**: `src/instrumentation.ts` (`register` + `onRequestError`), `src/sentry.server.config.ts`,
+  `src/sentry.edge.config.ts`, `src/instrumentation-client.ts` (navegador) e `withSentryConfig` em `next.config.ts`
+  (silencioso, sem telemetria, **sem `tunnelRoute`**, *source maps* só se houver `SENTRY_AUTH_TOKEN`; o build funciona sem ele).
+  As fronteiras de erro (`error.tsx`, `(dashboard)/error.tsx`, `admin/error.tsx` e `global-error.tsx`) chamam `Sentry.captureException`.
+- **Privacidade (LGPD)**: `sendDefaultPii: false`, sem *session replay*, sem desempenho no navegador. `beforeSend` /
+  `beforeSendTransaction` (`src/lib/observability/sentry.ts`, com testes) removem *cookies*, `Authorization` e demais
+  cabeçalhos (ficam `user-agent`, `content-type`, `x-request-id`), corpos de requisição, *query strings*, variáveis locais,
+  *breadcrumbs* de console e de cliques, e mascaram tokens, e-mail, CPF/CNPJ, CEP e telefone nos textos. Do usuário só vão o
+  id do Clerk e, como *tag* `tenantId`, o id da empresa (definidos em `src/lib/api/client.ts`, onde já estão à mão). Se o
+  *scrubbing* falhar, o evento é descartado.
+- **O que não é reportado**: erros de fluxo do Next (`redirect`, `notFound`, `forbidden`...), requisições abortadas e
+  `ApiError` com status 4xx (erro de uso, já mostrado à pessoa). Falhas de rede/timeout da API (status 0) e 5xx são reportadas.
+- **CSP**: o host de ingestão derivado de `NEXT_PUBLIC_SENTRY_DSN` entra no `connect-src` (veja "Segurança").
 ## Qualidade, CI e entrega
 
 ### Testes end-to-end (Playwright)
@@ -756,6 +781,9 @@ funcionando como alternativa.
    | `NEXT_PUBLIC_STOREFRONT_URL` | build | URL da vitrine na plataforma (ex.: `https://ponteguai.com.br`) |
    | `NEXT_PUBLIC_STOREFRONT_ORDER_PATH` | build (opcional) | `/pedido/{token}` |
    | `NEXT_PUBLIC_STORAGE_ORIGIN` | build (opcional) | `https://<ref>.supabase.co` (origem do envio de imagens; entra na CSP) |
+   | `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | build (opcional) | DSN do projeto `dashboard` e nome do ambiente (ex.: `production`, `preview`); o host do DSN entra na CSP |
+   | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` | execução (opcional) | mesmo DSN, ambiente e `0` (sem *tracing*) |
+   | `SENTRY_AUTH_TOKEN` | build (opcional) | token de *source maps* (escopos `project:releases` e `org:read`); marque como *Sensitive* e só no ambiente de build |
    | `NEXT_PUBLIC_CLERK_SIGN_IN_URL` e demais `NEXT_PUBLIC_CLERK_*` | build (opcional) | só se mudar os padrões do `.env.example` |
    | `API_URL` | execução (servidor) | URL pública da API na VPS (`https://api.ponteguai.com.br`) |
    | `CLERK_SECRET_KEY` | execução (servidor) | `sk_live_...` (marque como *Sensitive*) |
@@ -802,7 +830,10 @@ docker run -d -p 3000:3000 `
 
 - **`NEXT_PUBLIC_*` são argumentos de *build*** (`--build-arg`, a mesma lista da tabela da Vercel acima); mudar um exige
   reconstruir a imagem. **`API_URL` e `CLERK_SECRET_KEY` são de execução** (`docker run -e`) e nunca entram na imagem (o
-  build usa uma chave *dummy* só para inicializar o Next).
+  build usa uma chave *dummy* só para inicializar o Next). Sentry: `--build-arg NEXT_PUBLIC_SENTRY_DSN=...` (e
+  `NEXT_PUBLIC_SENTRY_ENVIRONMENT`) no build; `-e SENTRY_DSN=...` na execução; o `SENTRY_AUTH_TOKEN` (opcional, *source
+  maps*) vai como segredo do BuildKit, que não entra em nenhuma camada:
+  `docker build --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN ...`.
 - Imagem multi-stage (`deps` → `build` → `runner`) com `output: 'standalone'`, `NODE_ENV=production`, usuário não-root
   (`nextjs`, uid 1001), porta 3000 e `HEALTHCHECK` em `GET /api/health` (responde `{"status":"ok"}` sem autenticação e sem
   chamar a API nem o Clerk).

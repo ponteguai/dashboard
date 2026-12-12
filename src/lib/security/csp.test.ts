@@ -77,6 +77,23 @@ describe("storage origin for image uploads", () => {
   });
 });
 
+describe("Sentry ingest origin for error reports", () => {
+  it("derives the origin from the DSN (without the key or the project path) and adds it to connect-src only", () => {
+    const csp = buildCsp({ sentryDsn: "https://0123abcd@o4500.ingest.us.sentry.io/4511" });
+    expect(directive(csp, "connect-src")).toContain("https://o4500.ingest.us.sentry.io");
+    expect(csp).not.toMatch(/0123abcd|\/4511/);
+    for (const name of ["script-src", "frame-src", "img-src", "default-src"]) expect(directive(csp, name)).not.toContain("sentry");
+    expect(directive(csp, "connect-src")).not.toMatch(/ https:( |$)/);
+  });
+
+  it("follows a self-hosted DSN and adds nothing without a DSN or with a junk value", () => {
+    expect(directive(buildCsp({ sentryDsn: "https://k@errors.exemplo.com.br:8443/3" }), "connect-src")).toContain("https://errors.exemplo.com.br:8443");
+    for (const sentryDsn of [undefined, "", "  ", "nope", "javascript:alert(1)"]) {
+      expect(directive(buildCsp({ sentryDsn }), "connect-src")).toBe(directive(buildCsp({}), "connect-src"));
+    }
+  });
+});
+
 describe("storefront origins", () => {
   it("normalizes the configured URL to an origin and ignores anything that is not http(s)", () => {
     expect(originOf(" https://vitrine.exemplo.com.br/base/ ")).toBe("https://vitrine.exemplo.com.br");

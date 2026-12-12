@@ -31,8 +31,15 @@ describe("cspOptionsFromEnv", () => {
       NEXT_PUBLIC_STOREFRONT_URL: "https://v.com",
       NEXT_PUBLIC_STOREFRONT_SUBDOMAIN_DOMAIN: "legacy.com",
       NEXT_PUBLIC_STORAGE_ORIGIN: "https://abc.supabase.co",
+      NEXT_PUBLIC_SENTRY_DSN: "https://key@o1.ingest.sentry.io/2",
     } as NodeJS.ProcessEnv;
-    expect(cspOptionsFromEnv(env)).toEqual({ isDev: false, publishableKey: "pk", storefrontUrl: "https://v.com", storageOrigin: "https://abc.supabase.co" });
+    expect(cspOptionsFromEnv(env)).toEqual({
+      isDev: false,
+      publishableKey: "pk",
+      storefrontUrl: "https://v.com",
+      storageOrigin: "https://abc.supabase.co",
+      sentryDsn: "https://key@o1.ingest.sentry.io/2",
+    });
     expect(cspOptionsFromEnv({ NODE_ENV: "development" } as NodeJS.ProcessEnv).isDev).toBe(true);
   });
 });

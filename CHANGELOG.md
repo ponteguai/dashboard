@@ -8,6 +8,18 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Added
 
+- **Monitoramento de erros com Sentry** (`@sentry/nextjs`, organização `ponteguai`, projeto `dashboard`), no mesmo padrão
+  da API: servidor (Node.js e edge), navegador, `onRequestError` e as fronteiras de erro (`error.tsx`,
+  `(dashboard)/error.tsx`, `admin/error.tsx`, `global-error.tsx`). Variáveis novas, todas opcionais e vazias por padrão
+  (sem DSN tudo é *no-op*): `SENTRY_DSN` e `NEXT_PUBLIC_SENTRY_DSN` (o do navegador é lido no build), `SENTRY_ENVIRONMENT` /
+  `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` (padrão 0) e `SENTRY_AUTH_TOKEN` (só no build, envia os
+  *source maps*; sem ele o build não muda). A *release* é a versão do `package.json`. Privacidade (LGPD): sem dados
+  pessoais por padrão, sem *session replay*; *cookies*, `Authorization`, corpos de requisição e *query strings* são
+  removidos e e-mail, CPF/CNPJ, CEP, telefone e tokens são mascarados antes do envio; só o id do usuário (Clerk) e o id da
+  empresa vão como identificação. Não são reportados `redirect`/`notFound`, requisições abortadas nem erros 4xx da API.
+  A CSP passa a liberar no `connect-src` o host de ingestão derivado de `NEXT_PUBLIC_SENTRY_DSN` (sem `tunnelRoute`). O
+  Dockerfile ganha os argumentos `NEXT_PUBLIC_SENTRY_DSN` e `NEXT_PUBLIC_SENTRY_ENVIRONMENT` e o segredo opcional
+  `sentry_auth_token`.
 - **Administração da plataforma (exige a API 0.4.0)**:
   - **Plano concedido**: no detalhe da empresa, conceder um plano sem Stripe (cortesia), com motivo e data de término
     opcional, ver o histórico e revogar; selo de origem do plano (Concedido / Assinatura / Padrão) na lista de empresas; na

@@ -27,5 +27,6 @@ export function cspOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): CspOpti
     publishableKey: env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
     storefrontUrl: env.NEXT_PUBLIC_STOREFRONT_URL,
     storageOrigin: env.NEXT_PUBLIC_STORAGE_ORIGIN,
+    sentryDsn: env.NEXT_PUBLIC_SENTRY_DSN,
   };
 }

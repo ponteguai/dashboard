@@ -1,5 +1,6 @@
 import "server-only";
 import { auth } from "@clerk/nextjs/server";
+import { tagErrorScope } from "@/lib/observability/scope";
 import { ApiError, errorFromResponse } from "./errors";
 import { parseRetryAfter, parseTotalCount, type Page } from "./page";
 import { buildApiUrl, type QueryValue } from "./url";
@@ -29,7 +30,8 @@ async function send(path: string, options: ApiFetchOptions): Promise<Response> {
   // Identity headers are the client's business only: callers can add Idempotency-Key and the like, not impersonate
   const extra = Object.fromEntries(Object.entries(options.headers ?? {}).filter(([name]) => !/^(authorization|x-tenant-id)$/i.test(name)));
 
-  const { getToken } = await auth();
+  const { getToken, userId } = await auth();
+  tagErrorScope({ userId, tenantId });
   const token = await getToken();
   if (!token) throw new ApiError(401, "unauthenticated", "Missing session token");
 

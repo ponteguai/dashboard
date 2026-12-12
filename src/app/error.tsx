@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import * as Sentry from "@sentry/nextjs";
 import { Button } from "@/components/ui/button";
 
 export default function RootError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
@@ -10,6 +11,7 @@ export default function RootError({ error, reset }: { error: Error & { digest?: 
   const retrying = retried === error;
 
   useEffect(() => {
+    Sentry.captureException(error);
     console.error(error);
   }, [error]);
 
