@@ -10,6 +10,8 @@ const ITEMS = [
   { href: "/admin/tenants", label: "Empresas" },
   { href: "/admin/audit", label: "Auditoria" },
   { href: "/admin/ai-jobs", label: "Tarefas de IA" },
+  { href: "/admin/channels", label: "Canais de WhatsApp" },
+  { href: "/admin/ai-usage", label: "Uso de IA" },
   { href: "/admin/refunds", label: "Reembolsos pendentes" },
   { href: "/admin/domains", label: "Domínios" },
   { href: "/admin/billing", label: "Taxas de cobrança" },

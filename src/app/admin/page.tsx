@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
+import { admin } from "@/lib/api/admin";
 import { getAdminOverview } from "@/lib/auth/admin";
 import { formatDateTime } from "@/lib/format/date";
 import { formatBRL } from "@/lib/format/money";
@@ -11,9 +12,19 @@ import { testOrdersLabel } from "@/lib/domain/test-mode";
 
 export const metadata: Metadata = { title: "Visão geral" };
 
+/** Channels needing attention (from `X-Total-Count`); null when the API cannot tell (an older API without the route). */
+async function channelsNeedingAttention(): Promise<number | null> {
+  try {
+    const page = await admin.channels({ attention: true, limit: 1 });
+    return page.total ?? page.items.length;
+  } catch {
+    return null;
+  }
+}
+
 export default async function AdminOverviewPage() {
-  const overview = await getAdminOverview();
-  const attention = overview.aiJobs.dead + overview.aiJobs.failed + overview.domains.pending + overview.domains.failed + overview.feePeriodsOverdue;
+  const [overview, channelsAttention] = await Promise.all([getAdminOverview(), channelsNeedingAttention()]);
+  const attention = overview.aiJobs.dead + overview.aiJobs.failed + overview.domains.pending + overview.domains.failed + overview.feePeriodsOverdue + (channelsAttention ?? 0);
 
   return (
     <>
@@ -77,6 +88,14 @@ export default async function AdminOverviewPage() {
                 </Link>
                 <span className="font-medium tabular-nums">{overview.domains.failed}</span>
               </li>
+              {channelsAttention !== null ? (
+                <li className="flex justify-between gap-3">
+                  <Link href="/admin/channels?attention=1" className="text-primary hover:underline">
+                    Canais de WhatsApp com atenção (desconectados, sem agente ou sem responder)
+                  </Link>
+                  <span className="font-medium tabular-nums">{channelsAttention}</span>
+                </li>
+              ) : null}
               <li className="flex justify-between gap-3">
                 <Link href="/admin/tenants?status=suspended" className="text-primary hover:underline">
                   Empresas suspensas

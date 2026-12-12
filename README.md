@@ -377,7 +377,18 @@ Back-office da equipe da plataforma, visualmente distinto (faixa escura "Adminis
 - **Telas**: Visão geral, Empresas (busca, status, plano, paginação com total), Detalhe da empresa (perfil, membros, lojas
   e domínios, assinatura, uso x limites (as seis dimensões, com os contadores mensais), GMV por mês em barras acessíveis, tarefas de IA, atividade recente, **suspender /
   reativar** com motivo obrigatório e confirmação, auditado), Auditoria (todas as empresas), Tarefas de IA (`dead|failed`
-  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período) e **Planos**.
+  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período), **Canais de WhatsApp**, **Uso de IA** e **Planos**.
+- **Canais de WhatsApp** (`/admin/channels?status&attention=1&q`; API `GET /v1/admin/channels`, com `X-Total-Count`):
+  todos os números de todas as empresas, os que precisam de atenção primeiro — desconectado, sem agente, agente
+  desativado ou "agente sem responder" (mensagem de cliente das últimas 24 h, em conversa com o agente, sem resposta há
+  mais de 15 min). Mostra empresa (link para o detalhe), loja, integração, situação registrada, agente, última mensagem
+  recebida/enviada e conversas aguardando uma pessoa; filtros por situação, busca e «Só com atenção». A visão geral soma
+  esses canais em "Precisa de atenção" (some se a API ainda não tiver a rota). Nunca mostra número de cliente.
+- **Uso de IA** (`/admin/ai-usage?month=AAAA-MM`; API `GET /v1/admin/ai-usage`): seletor dos últimos 12 meses (horário
+  de Brasília), totais do mês (respostas, gerações de design, **custo estimado**, tarefas com problema) e ranking por
+  empresa com barra de % do limite do plano atual: a partir de 80% "Perto do limite", a partir de 100% "Deveria subir de
+  plano". O custo é uma estimativa da API (R$ 0,02 por resposta + R$ 0,30 por geração), não a fatura dos provedores.
+  Regras puras em `lib/domain/admin-insights.ts`.
 - **Planos** (`/admin/plans`, `/admin/plans/new`, `/admin/plans/[id]`; API `/v1/admin/billing/plans`): lista por
   `sortOrder` com status (Ativo / Arquivado / Padrão), preço mensal atual, taxa em %, limites, teste e assinantes. O
   formulário recebe a taxa em percentual («2», «1,5» → `feeBps` = percentual × 100, de 0 a 100%), cada um dos seis limites

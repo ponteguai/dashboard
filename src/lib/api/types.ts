@@ -871,6 +871,53 @@ export interface AdminDomain {
   updatedAt: string;
 }
 
+/** Most severe first (`GET /v1/admin/channels`). */
+export type ChannelAttentionReason = "disconnected" | "no_agent" | "agent_inactive" | "agent_not_answering";
+
+/** A WhatsApp channel of any company (`GET /v1/admin/channels`). Never carries credentials or contact numbers. */
+export interface AdminChannel {
+  id: string;
+  tenant: { id: string; name: string };
+  store: { id: string; name: string; slug: string };
+  name: string;
+  integration: ChannelIntegration;
+  /** As last stored from the provider's events. */
+  status: ChannelStatus;
+  /** The channel's own number, when known. */
+  phoneNumber: string | null;
+  createdAt: string;
+  agent: { id: string; name: string; active: boolean } | null;
+  lastInboundAt: string | null;
+  /** Agent or staff. */
+  lastOutboundAt: string | null;
+  /** Conversations waiting for a person. */
+  humanConversations: number;
+  unansweredConversations: number;
+  attention: boolean;
+  attentionReasons: ChannelAttentionReason[];
+}
+
+export interface AdminAiUsageRow {
+  tenant: { id: string; name: string; status: "active" | "suspended" };
+  /** The company's plan today (also for past months). */
+  plan: { key: string; name: string };
+  aiReplies: { used: number; limit: number | null; percentUsed: number | null };
+  designRuns: { used: number; limit: number | null; percentUsed: number | null };
+  aiJobs: { dead: number; failed: number };
+  /** An estimate from assumed unit costs, not a provider bill. */
+  estimatedCostCents: number;
+}
+
+/** `GET /v1/admin/ai-usage`: totals cover every company; `items` is one page (`X-Total-Count` = companies). */
+export interface AdminAiUsage {
+  month: string;
+  periodStart: string;
+  periodEnd: string;
+  unitCostCents: { aiReply: number; designRun: number };
+  totals: { tenants: number; aiReplies: number; designRuns: number; aiJobsDead: number; aiJobsFailed: number; estimatedCostCents: number };
+  items: AdminAiUsageRow[];
+}
+
 export interface AdminFeePeriod {
   id: string;
   tenantId: string;
