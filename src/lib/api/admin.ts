@@ -9,6 +9,8 @@ import type {
   AdminAuditLog,
   AdminDomain,
   AdminFeePeriod,
+  AdminHealth,
+  AdminIntegrationCheck,
   AdminOverview,
   AdminPlan,
   AdminPlanGrant,
@@ -139,4 +141,9 @@ export const admin = {
     const { data, headers } = await apiFetchMeta<AdminAnnouncement>(`/admin/announcements/${announcementId}/send`, { method: "POST", body: { expectedRecipients } });
     return { announcement: data, replayed: headers.get("idempotent-replayed") === "true" };
   },
+  /** Platform health: status with reasons, integrations (last success / last error), versions, migrations. Never makes a paid call. */
+  health: () => apiFetch<AdminHealth>("/admin/health"),
+
+  /** Live check of one integration (`llm` makes a tiny paid call); the API allows one per minute per integration. */
+  checkIntegration: (integration: "llm" | "evolution") => apiFetch<AdminIntegrationCheck>(`/admin/health/check/${integration}`, { method: "POST" }),
 };
