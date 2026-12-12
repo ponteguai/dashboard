@@ -74,6 +74,7 @@ export async function revokePlanGrantAction(tenantId: string): Promise<ActionRes
   );
 }
 
+/**
  * Starts (or resumes) the irreversible deletion of a suspended company. The exact name is the confirmation; the API checks
  * it again, together with the suspension. The deletion then runs in the background (see `getTenantDeletionAction`).
  */

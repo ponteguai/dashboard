@@ -1124,6 +1124,8 @@ export interface GrantPlanInput {
   planKey: string;
   reason: string;
   expiresAt?: string;
+}
+
 // ---- Announcements (platform admin: service notices e-mailed to the companies' owners)
 
 export type AnnouncementAudience = "all_active" | "plan" | "tenants";
@@ -1190,6 +1192,8 @@ export interface AdminAnnouncementPreview {
   subject: string;
   html: string;
   text: string;
+}
+
 // ---- Platform health (`GET /v1/admin/health`)
 
 export type PlatformHealthStatus = "ok" | "degraded" | "down";

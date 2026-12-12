@@ -31,10 +31,6 @@ function HealthBanner({ health }: { health: AdminHealth }) {
   );
 }
 
-export default async function AdminOverviewPage() {
-  // The health call never fails the overview: an older API (404) or a hiccup simply hides the banner
-  const [overview, health] = await Promise.all([getAdminOverview(), admin.health().catch(() => null)]);
-  const attention = overview.aiJobs.dead + overview.aiJobs.failed + overview.domains.pending + overview.domains.failed + overview.feePeriodsOverdue;
 /** Channels needing attention (from `X-Total-Count`); null when the API cannot tell (an older API without the route). */
 async function channelsNeedingAttention(): Promise<number | null> {
   try {
@@ -46,7 +42,8 @@ async function channelsNeedingAttention(): Promise<number | null> {
 }
 
 export default async function AdminOverviewPage() {
-  const [overview, channelsAttention] = await Promise.all([getAdminOverview(), channelsNeedingAttention()]);
+  // The health and channel calls never fail the overview: an older API (404) or a hiccup simply hides them
+  const [overview, health, channelsAttention] = await Promise.all([getAdminOverview(), admin.health().catch(() => null), channelsNeedingAttention()]);
   const attention = overview.aiJobs.dead + overview.aiJobs.failed + overview.domains.pending + overview.domains.failed + overview.feePeriodsOverdue + (channelsAttention ?? 0);
 
   return (
