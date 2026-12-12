@@ -57,7 +57,7 @@ export function CustomFrontendCard({ slug, storeName, mcpUrl, allowedOrigins }: 
       <CardContent className="space-y-4">
         {externalFrontend ? (
           <Alert tone="info" title="Esta loja já usa um front externo">
-            A loja é servida pelo front externo em <strong className="break-all">{externalFrontend}</strong>. O design manual abaixo só afeta a página da plataforma, que não é exibida: as mudanças feitas aqui não aparecem para os compradores.
+            A loja é servida pelo front externo em <strong className="break-all">{externalFrontend}</strong>, e a plataforma não a exibe. Por isso o design da plataforma (editor manual e pré-visualização) fica oculto. Para voltar a usá-lo, esvazie as “Origens permitidas” nas Configurações.
           </Alert>
         ) : null}
         <div className="space-y-2">

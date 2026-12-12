@@ -111,6 +111,11 @@ async function storeTestLevel(store: Store, tenantId: string): Promise<"none" | 
 }
 
 async function Appearance({ store, tenantId, canManage }: { store: Store; tenantId: string; canManage: boolean }) {
+  // A store with an external frontend is not displayed by the platform: its design, preview and editor have nothing to show
+  if (store.allowedOrigins.length > 0) {
+    return <CustomFrontendCard slug={store.slug} storeName={store.name} mcpUrl={storeMcpUrl(mcpBaseFromEnv(), store.slug)} allowedOrigins={store.allowedOrigins} />;
+  }
+
   const [themeData, domains] = await Promise.all([themeApi.get(tenantId, store.id), stores.listDomains(tenantId, store.id)]);
   const customDomain = domains.find((domain) => domain.status === "active")?.hostname ?? null;
   const base = previewBaseUrl({ storeSlug: store.slug, customDomain }, trackingUrlConfigFromEnv());
