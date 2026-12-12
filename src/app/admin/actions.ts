@@ -6,6 +6,7 @@ import { parseForm } from "@/lib/actions/form";
 import { fail, ok, type ActionResult } from "@/lib/actions/result";
 import { withAdmin } from "@/lib/actions/admin-action";
 import { admin } from "@/lib/api/admin";
+import type { AdminTenantDeletion } from "@/lib/api/types";
 import { checkSuspensionReason } from "@/lib/domain/admin";
 import { explainGrantFailure } from "@/lib/domain/plan-grants";
 import { grantPlanFormSchema } from "@/lib/schemas/plan-grants";
@@ -71,6 +72,36 @@ export async function revokePlanGrantAction(tenantId: string): Promise<ActionRes
     },
     { conflict: "Esta empresa não tem plano concedido ativo." },
   );
+}
+
+ * Starts (or resumes) the irreversible deletion of a suspended company. The exact name is the confirmation; the API checks
+ * it again, together with the suspension. The deletion then runs in the background (see `getTenantDeletionAction`).
+ */
+export async function deleteTenantAction(tenantId: string, confirmName: string): Promise<ActionResult<{ deletion: AdminTenantDeletion }>> {
+  const id = idSchema.safeParse(tenantId);
+  if (!id.success) return fail("Empresa inválida.");
+  const name = confirmName.trim();
+  if (!name || name.length > 200) return fail("Digite o nome exato da empresa para confirmar.", { fieldErrors: { confirmName: "Digite o nome exato da empresa." } });
+
+  return withAdmin(
+    async () => {
+      const deletion = await admin.deleteTenant(id.data, name);
+      refreshTenant(id.data);
+      return ok({ message: "Exclusão iniciada. Acompanhe o andamento nesta página.", deletion });
+    },
+    { conflict: "Esta empresa já foi excluída." },
+  );
+}
+
+/** Progress of a deletion, for the page to poll while it runs; `null` when none was requested. */
+export async function getTenantDeletionAction(tenantId: string): Promise<ActionResult<{ deletion: AdminTenantDeletion | null }>> {
+  const id = idSchema.safeParse(tenantId);
+  if (!id.success) return fail("Empresa inválida.");
+  return withAdmin(async () => {
+    const deletion = await admin.tenantDeletion(id.data);
+    if (deletion?.status === "completed") refreshTenant(id.data);
+    return ok({ deletion });
+  });
 }
 
 /** Puts a dead/failed AI job back in the queue. */

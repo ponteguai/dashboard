@@ -378,6 +378,17 @@ Back-office da equipe da plataforma, visualmente distinto (faixa escura "Adminis
   e domínios, assinatura, uso x limites (as seis dimensões, com os contadores mensais), GMV por mês em barras acessíveis, tarefas de IA, atividade recente, **suspender /
   reativar** com motivo obrigatório e confirmação, auditado), Auditoria (todas as empresas), Tarefas de IA (`dead|failed`
   + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período), **Planos** e **Comunicados**.
+  reativar** com motivo obrigatório e confirmação, auditado, e a **Zona de perigo**), Auditoria (todas as empresas), Tarefas de IA (`dead|failed`
+  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período) e **Planos**.
+- **Excluir empresa** (Zona de perigo no detalhe da empresa; API `POST /v1/admin/tenants/:id/delete` e
+  `GET /v1/admin/tenants/:id/deletion`): é também como um pedido de exclusão de dados (LGPD) da empresa inteira é atendido.
+  Só para empresa **suspensa**; o diálogo explica o que é apagado e só habilita «Excluir definitivamente» quando o nome
+  exato da empresa é digitado (`confirmationMatches` em `lib/domain/tenant-deletion.ts`; a API confere de novo). A API
+  responde 202 e roda as etapas em segundo plano (assinatura no Stripe e taxa final, credenciais, WhatsApp, domínios,
+  arquivos, dados); o cartão mostra o andamento por etapa consultando `getTenantDeletionAction` a cada 3 s (até 10 min) e,
+  ao concluir, volta para a lista, onde a empresa não aparece mais. Se uma etapa falhar (ou a exclusão parar por 15 min),
+  mostra o motivo e «Retomar exclusão» (pede o nome de novo; o que já foi feito não é refeito). Com uma exclusão
+  registrada o botão de reativar some (a API recusa com 409).
 - **Planos** (`/admin/plans`, `/admin/plans/new`, `/admin/plans/[id]`; API `/v1/admin/billing/plans`): lista por
   `sortOrder` com status (Ativo / Arquivado / Padrão), preço mensal atual, taxa em %, limites, teste e assinantes. O
   formulário recebe a taxa em percentual («2», «1,5» → `feeBps` = percentual × 100, de 0 a 100%), cada um dos seis limites

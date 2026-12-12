@@ -1,4 +1,5 @@
 import { apiFetch, apiFetchMeta, apiFetchPage } from "./client";
+import { isApiError } from "./errors";
 import { normalizeAdminOverview, normalizeAdminTenant } from "./normalize";
 import type {
   AdminAiJob,
@@ -14,6 +15,7 @@ import type {
   AdminPlanPriceChange,
   AdminRefund,
   AdminResolvedRefund,
+  AdminTenantDeletion,
   AdminTenantDetail,
   AdminTenantPlanGrants,
   AdminTenantRow,
@@ -47,6 +49,20 @@ export const admin = {
 
   unsuspend: (tenantId: string, reason: string) =>
     apiFetch<{ id: string; status: "active" | "suspended" }>(`/admin/tenants/${tenantId}/unsuspend`, { method: "POST", body: { reason } }),
+
+  /** Starts (or resumes) the irreversible deletion of a suspended company; answers 202 with the progress. */
+  deleteTenant: (tenantId: string, confirmName: string) =>
+    apiFetch<AdminTenantDeletion>(`/admin/tenants/${tenantId}/delete`, { method: "POST", body: { confirmName } }),
+
+  /** The deletion's progress or record; null when none was ever requested (404). */
+  tenantDeletion: async (tenantId: string): Promise<AdminTenantDeletion | null> => {
+    try {
+      return await apiFetch<AdminTenantDeletion>(`/admin/tenants/${tenantId}/deletion`);
+    } catch (error) {
+      if (isApiError(error) && error.status === 404) return null;
+      throw error;
+    }
+  },
 
   auditLogs: (params: Paging & AuditLogFilters & { tenantId?: string } = {}) => apiFetchPage<AdminAuditLog>("/admin/audit-logs", { query: { ...params } }),
 

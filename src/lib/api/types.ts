@@ -865,6 +865,28 @@ export interface AdminTenantDetail {
   recentAudit: AdminAuditLog[];
 }
 
+export type TenantDeletionStep = "billing" | "secrets" | "whatsapp" | "domains" | "storage" | "data";
+
+/** Progress (or, once `completed`, the platform's record) of the irreversible deletion of a company. */
+export interface AdminTenantDeletion {
+  tenantId: string;
+  tenantName: string;
+  /** Clerk user id of the platform admin who asked. */
+  requestedBy: string;
+  status: "running" | "failed" | "completed";
+  steps: Array<{ key: TenantDeletionStep; done: boolean }>;
+  completedSteps: TenantDeletionStep[];
+  /** Counts per step and the subscription outcome; never personal data. */
+  report: Record<string, number | string>;
+  lastError: string | null;
+  attempts: number;
+  requestedAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  /** `failed`, or interrupted (`running` without progress for 15 min): asking again resumes it. */
+  resumable: boolean;
+}
+
 export interface AdminAiJob {
   id: string;
   tenantId: string;
