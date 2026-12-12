@@ -1,23 +1,46 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
+import { admin } from "@/lib/api/admin";
+import type { AdminHealth } from "@/lib/api/types";
 import { getAdminOverview } from "@/lib/auth/admin";
+import { healthReasonText, healthStatusMeta } from "@/lib/domain/admin-health";
 import { formatDateTime } from "@/lib/format/date";
 import { formatBRL } from "@/lib/format/money";
 import { testOrdersLabel } from "@/lib/domain/test-mode";
 
 export const metadata: Metadata = { title: "Visão geral" };
 
+function HealthBanner({ health }: { health: AdminHealth }) {
+  const status = healthStatusMeta(health.status);
+  return (
+    <Alert tone={health.status === "down" ? "danger" : "warning"} title={status.title} className="mb-6">
+      <ul className="list-disc space-y-1 pl-4">
+        {health.reasons.slice(0, 3).map((reason, index) => (
+          <li key={`${reason.code}-${reason.integration ?? index}`}>{healthReasonText(reason)}</li>
+        ))}
+      </ul>
+      <Link href="/admin/health" className="mt-1 inline-block font-medium underline">
+        Ver saúde da plataforma
+      </Link>
+    </Alert>
+  );
+}
+
 export default async function AdminOverviewPage() {
-  const overview = await getAdminOverview();
+  // The health call never fails the overview: an older API (404) or a hiccup simply hides the banner
+  const [overview, health] = await Promise.all([getAdminOverview(), admin.health().catch(() => null)]);
   const attention = overview.aiJobs.dead + overview.aiJobs.failed + overview.domains.pending + overview.domains.failed + overview.feePeriodsOverdue;
 
   return (
     <>
       <PageHeader title="Visão geral" description={`Dados de ${formatDateTime(overview.generatedAt)}. GMV já desconta reembolsos; MRR é uma estimativa (assinaturas ativas).`} />
+
+      {health && health.status !== "ok" ? <HealthBanner health={health} /> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Empresas" value={overview.tenants.total} hint={`${overview.tenants.byStatus.active} ativas · ${overview.tenants.byStatus.suspended} suspensas`} href="/admin/tenants" />

@@ -14,6 +14,7 @@ const ITEMS = [
   { href: "/admin/domains", label: "Domínios" },
   { href: "/admin/billing", label: "Taxas de cobrança" },
   { href: "/admin/plans", label: "Planos" },
+  { href: "/admin/health", label: "Saúde da plataforma" },
 ] as const;
 
 /** Section tabs of the back-office (`/admin` is exact, the others match their sub-routes). */

@@ -377,7 +377,17 @@ Back-office da equipe da plataforma, visualmente distinto (faixa escura "Adminis
 - **Telas**: Visão geral, Empresas (busca, status, plano, paginação com total), Detalhe da empresa (perfil, membros, lojas
   e domínios, assinatura, uso x limites (as seis dimensões, com os contadores mensais), GMV por mês em barras acessíveis, tarefas de IA, atividade recente, **suspender /
   reativar** com motivo obrigatório e confirmação, auditado), Auditoria (todas as empresas), Tarefas de IA (`dead|failed`
-  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período) e **Planos**.
+  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período), **Planos** e **Saúde da plataforma**.
+- **Saúde da plataforma** (`/admin/health`; API `GET /v1/admin/health`): situação geral (Operacional / Degradada / Fora do
+  ar) com os motivos em português, versão e tempo no ar da API, migrações aplicadas x disponíveis, servidor MCP, tarefas de
+  IA mortas/com falha nas últimas 24 h com o último erro, domínios com falha, taxas em atraso e um cartão por integração
+  (banco, Redis, modelo de linguagem, modelo de design, WhatsApp/Evolution, e-mail, Stripe, armazenamento, domínios Vercel,
+  Clerk, Sentry, MCP): configurada sim/não, dados de configuração (nunca segredos), selo do estado, último sucesso e último
+  erro ("há 5 min", com a mensagem do provedor). Esses dois vêm da memória da instância da API que respondeu (zeram quando
+  ela reinicia). «Testar agora» (modelo de linguagem — uma chamada mínima paga — e Evolution) faz uma verificação ao vivo,
+  no máximo uma por minuto por integração (429 vira "Esta integração foi verificada há pouco."). A visão geral (`/admin`)
+  mostra um aviso com link para a página quando a situação não é "Operacional"; com uma API sem o endpoint (404) o aviso
+  some e a página explica que a API ainda não oferece o diagnóstico. Regras puras em `lib/domain/admin-health.ts`.
 - **Planos** (`/admin/plans`, `/admin/plans/new`, `/admin/plans/[id]`; API `/v1/admin/billing/plans`): lista por
   `sortOrder` com status (Ativo / Arquivado / Padrão), preço mensal atual, taxa em %, limites, teste e assinantes. O
   formulário recebe a taxa em percentual («2», «1,5» → `feeBps` = percentual × 100, de 0 a 100%), cada um dos seis limites

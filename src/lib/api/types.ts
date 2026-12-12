@@ -977,6 +977,51 @@ export interface AdminPlanPriceChange {
   portalSync: "done" | "manual";
 }
 
+// ---- Platform health (`GET /v1/admin/health`)
+
+export type PlatformHealthStatus = "ok" | "degraded" | "down";
+export type IntegrationState = "ok" | "failing" | "down" | "disabled" | "unknown";
+export type IntegrationName = "database" | "redis" | "llm" | "design_llm" | "evolution" | "email" | "stripe" | "storage" | "vercel_domains" | "clerk" | "sentry" | "mcp_server";
+export type HealthReasonCode = "database_unreachable" | "migrations_pending" | "signals_unavailable" | "redis_unreachable" | "integration_failing" | "mcp_unreachable" | "ai_jobs_dead";
+
+/** One integration: configuration facts (never secrets) and what the API process that answered saw since it started. */
+export interface AdminIntegrationHealth {
+  name: IntegrationName;
+  configured: boolean;
+  state: IntegrationState;
+  /** The state comes from real calls (or a live check), not only from the configuration. */
+  observed: boolean;
+  details: Record<string, string | number | boolean | null>;
+  lastSuccessAt: string | null;
+  lastFailureAt: string | null;
+  /** Scrubbed provider message (usually English). */
+  lastError: string | null;
+  consecutiveFailures: number;
+}
+
+export interface AdminHealth {
+  generatedAt: string;
+  status: PlatformHealthStatus;
+  reasons: Array<{ code: HealthReasonCode; severity: "degraded" | "down"; integration: IntegrationName | null; message: string }>;
+  api: { version: string; nodeVersion: string; environment: string; startedAt: string; uptimeSeconds: number };
+  /** Null when the database could not be read. */
+  migrations: { applied: number; available: number; pending: string[] } | null;
+  mcpServer: { configured: boolean; reachable: boolean | null; version: string | null };
+  integrations: AdminIntegrationHealth[];
+  aiJobs: { dead24h: number; failed24h: number; retrying: number; latestError: { message: string; at: string } | null } | null;
+  domains: { failed: number } | null;
+  feePeriodsOverdue: number | null;
+}
+
+/** `POST /v1/admin/health/check/:integration` (only `llm` and `evolution` have a live check). */
+export interface AdminIntegrationCheck {
+  integration: "llm" | "evolution";
+  ok: boolean;
+  detail: string;
+  latencyMs: number;
+  checkedAt: string;
+}
+
 // ---- AI access (authenticated MCP server)
 
 /** `GET/PATCH /v1/tenants/:id/ai-access` (owner only). `mcp.url` is null while the platform has the MCP server off. */
