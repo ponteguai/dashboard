@@ -1,11 +1,14 @@
 import { apiFetch, apiFetchMeta, apiFetchPage } from "./client";
 import { isApiError } from "./errors";
 import { normalizeAdminOverview, normalizeAdminTenant } from "./normalize";
+import { parseTotalCount } from "./page";
 import type {
   AdminAiJob,
   AdminAnnouncement,
   AdminAnnouncementDetail,
   AdminAnnouncementPreview,
+  AdminAiUsage,
+  AdminChannel,
   AdminAuditLog,
   AdminDomain,
   AdminFeePeriod,
@@ -75,6 +78,16 @@ export const admin = {
   domains: (params: Paging & { status?: string } = {}) => apiFetchPage<AdminDomain>("/admin/domains", { query: { ...params } }),
 
   feePeriods: (params: Paging & { status?: string } = {}) => apiFetchPage<AdminFeePeriod>("/admin/billing/fee-periods", { query: { ...params } }),
+
+  /** WhatsApp channels of every company, the ones needing attention first. `attention: true` keeps only those. */
+  channels: (params: Paging & { status?: string; attention?: boolean; q?: string } = {}) =>
+    apiFetchPage<AdminChannel>("/admin/channels", { query: { ...params, attention: params.attention ? "true" : undefined } }),
+
+  /** AI usage per company for `month` (YYYY-MM, default the current one); `total` is the number of companies (`X-Total-Count`). */
+  async aiUsage(params: Paging & { month?: string } = {}): Promise<AdminAiUsage & { total: number | null }> {
+    const { data, headers } = await apiFetchMeta<AdminAiUsage>("/admin/ai-usage", { query: { ...params } });
+    return { ...data, total: parseTotalCount(headers.get("x-total-count")) };
+  },
 
   /** Refunds across tenants, oldest first; the API defaults to `pending`. */
   refunds: (params: Paging & { status?: string } = {}) => apiFetchPage<AdminRefund>("/admin/refunds", { query: { ...params } }),

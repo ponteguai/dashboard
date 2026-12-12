@@ -35,6 +35,19 @@ export default async function AdminOverviewPage() {
   // The health call never fails the overview: an older API (404) or a hiccup simply hides the banner
   const [overview, health] = await Promise.all([getAdminOverview(), admin.health().catch(() => null)]);
   const attention = overview.aiJobs.dead + overview.aiJobs.failed + overview.domains.pending + overview.domains.failed + overview.feePeriodsOverdue;
+/** Channels needing attention (from `X-Total-Count`); null when the API cannot tell (an older API without the route). */
+async function channelsNeedingAttention(): Promise<number | null> {
+  try {
+    const page = await admin.channels({ attention: true, limit: 1 });
+    return page.total ?? page.items.length;
+  } catch {
+    return null;
+  }
+}
+
+export default async function AdminOverviewPage() {
+  const [overview, channelsAttention] = await Promise.all([getAdminOverview(), channelsNeedingAttention()]);
+  const attention = overview.aiJobs.dead + overview.aiJobs.failed + overview.domains.pending + overview.domains.failed + overview.feePeriodsOverdue + (channelsAttention ?? 0);
 
   return (
     <>
@@ -100,6 +113,14 @@ export default async function AdminOverviewPage() {
                 </Link>
                 <span className="font-medium tabular-nums">{overview.domains.failed}</span>
               </li>
+              {channelsAttention !== null ? (
+                <li className="flex justify-between gap-3">
+                  <Link href="/admin/channels?attention=1" className="text-primary hover:underline">
+                    Canais de WhatsApp com atenção (desconectados, sem agente ou sem responder)
+                  </Link>
+                  <span className="font-medium tabular-nums">{channelsAttention}</span>
+                </li>
+              ) : null}
               <li className="flex justify-between gap-3">
                 <Link href="/admin/tenants?status=suspended" className="text-primary hover:underline">
                   Empresas suspensas

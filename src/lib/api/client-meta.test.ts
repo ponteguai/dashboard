@@ -34,6 +34,21 @@ describe("client helpers for refunds, exports and the back-office", () => {
     expect(headers.get("idempotent-replayed")).toBe("true");
   });
 
+  it("admin channels sends attention only when asked, and AI usage reads the total from X-Total-Count", async () => {
+    fetchMock.mockResolvedValue(json([], 200, { "X-Total-Count": "3" }));
+    expect((await admin.channels({ attention: true, limit: 1 })).total).toBe(3);
+    expect(urlOf()).toBe("http://api.test/v1/admin/channels?attention=true&limit=1");
+    fetchMock.mockResolvedValue(json([]));
+    await admin.channels({ attention: false, status: "connected" });
+    expect(urlOf(1)).toBe("http://api.test/v1/admin/channels?status=connected");
+
+    const body = { month: "2026-11", periodStart: "", periodEnd: "", unitCostCents: { aiReply: 2, designRun: 30 }, totals: { tenants: 7 }, items: [] };
+    fetchMock.mockResolvedValue(json(body, 200, { "X-Total-Count": "7" }));
+    const usage = await admin.aiUsage({ month: "2026-11", limit: 25, offset: 0 });
+    expect(urlOf(2)).toBe("http://api.test/v1/admin/ai-usage?month=2026-11&limit=25&offset=0");
+    expect([usage.month, usage.total, usage.totals.tenants]).toEqual(["2026-11", 7, 7]);
+  });
+
   it("extra headers are sent, but a caller can never override the identity headers", async () => {
     fetchMock.mockResolvedValue(json({}));
     await apiFetchMeta("/x", { tenantId: "t1", headers: { "Idempotency-Key": "k-12345678", Authorization: "Bearer evil", "X-Tenant-Id": "other" } });
