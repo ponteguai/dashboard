@@ -59,6 +59,51 @@ describe("custom domains and an external frontend", () => {
   });
 });
 
+describe("WhatsApp buyer notifications", () => {
+  const names = ["notifyBuyersWhatsappOnOrder", "notifyBuyersWhatsappOnShipment", "notifyBuyersWhatsappOnRefund"] as const;
+  const labels = [
+    "Avisar o comprador por WhatsApp quando o pedido for recebido",
+    "Avisar o comprador por WhatsApp quando o envio mudar de status",
+    "Avisar o comprador por WhatsApp quando houver reembolso",
+  ];
+  const warning = /nenhuma mensagem será enviada/;
+
+  it("renders the three switches off for a store without the flags", () => {
+    render(<StoreSettingsForm store={store} readOnly={false} uploads={uploads} />);
+    for (const label of labels) expect((screen.getByRole("switch", { name: new RegExp(label) }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText("Por e-mail")).toBeTruthy();
+    expect(screen.getByText("Por WhatsApp")).toBeTruthy();
+  });
+
+  it("renders them on when the store has them enabled, each one on its own", () => {
+    const enabled = { ...store, notifyBuyersWhatsappOnOrder: true, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: true } as Store;
+    render(<StoreSettingsForm store={enabled} readOnly={false} uploads={uploads} />);
+    const state = labels.map((label) => (screen.getByRole("switch", { name: new RegExp(label) }) as HTMLInputElement).checked);
+    expect(state).toEqual([true, false, true]);
+  });
+
+  it("sends the checked switches with the form and omits the unchecked ones", async () => {
+    vi.mocked(updateStoreAction).mockResolvedValue({ ok: true });
+    render(<StoreSettingsForm store={store} readOnly={false} uploads={uploads} />);
+    await userEvent.click(screen.getByRole("switch", { name: new RegExp(labels[2]!) }));
+    await userEvent.click(screen.getByRole("button", { name: "Salvar configurações" }));
+    await waitFor(() => expect(updateStoreAction).toHaveBeenCalledTimes(1));
+    const sent = vi.mocked(updateStoreAction).mock.calls[0]![1] as FormData;
+    expect(sent.get(names[2])).toBe("on");
+    expect(sent.get(names[0])).toBeNull();
+    expect(sent.get(names[1])).toBeNull();
+  });
+
+  it("warns about the missing connected channel only when hasConnectedChannel is false", () => {
+    const { rerender } = render(<StoreSettingsForm store={store} readOnly={false} uploads={uploads} />);
+    expect(screen.queryByText(warning)).toBeNull();
+    rerender(<StoreSettingsForm store={store} readOnly={false} uploads={uploads} hasConnectedChannel />);
+    expect(screen.queryByText(warning)).toBeNull();
+    rerender(<StoreSettingsForm store={store} readOnly={false} uploads={uploads} hasConnectedChannel={false} />);
+    expect(screen.getByText(warning)).toBeTruthy();
+  });
+});
+
 describe("contact phone suggestions", () => {
   it("fills the field with the number of a connected channel and stops offering it once it is there", async () => {
     render(<StoreSettingsForm store={store} readOnly={false} uploads={uploads} phoneSuggestions={suggestions} />);

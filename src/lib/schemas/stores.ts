@@ -72,6 +72,9 @@ export const updateStoreSchema = z.object({
   // Absent means unchecked: the settings form always carries the switch
   notifyBuyersOnShipment: checkbox,
   notifyBuyersOnRefund: checkbox,
+  notifyBuyersWhatsappOnOrder: checkbox,
+  notifyBuyersWhatsappOnShipment: checkbox,
+  notifyBuyersWhatsappOnRefund: checkbox,
 });
 
 export const addDomainSchema = z.object({

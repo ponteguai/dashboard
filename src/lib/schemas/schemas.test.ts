@@ -157,9 +157,11 @@ describe("store schemas", () => {
     notifyBuyersOnRefund: "on",
   };
 
-  it("maps both e-mail switches: on -> true, absent -> false (the form always carries them)", () => {
+  it("maps the e-mail and WhatsApp switches: on -> true, absent -> false (the form always carries them)", () => {
     const on = parseForm(updateStoreSchema, form(settings));
-    expect(on.success && on.data).toMatchObject({ notifyBuyersOnShipment: true, notifyBuyersOnRefund: true });
+    expect(on.success && on.data).toMatchObject({ notifyBuyersOnShipment: true, notifyBuyersOnRefund: true, notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false });
+    const whatsapp = parseForm(updateStoreSchema, form({ ...settings, notifyBuyersWhatsappOnOrder: "on", notifyBuyersWhatsappOnRefund: "on" }));
+    expect(whatsapp.success && whatsapp.data).toMatchObject({ notifyBuyersWhatsappOnOrder: true, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: true });
     const { notifyBuyersOnShipment: _omitted, ...withoutShipment } = settings;
     const shipmentOff = parseForm(updateStoreSchema, form(withoutShipment));
     expect(shipmentOff.success && shipmentOff.data).toMatchObject({ notifyBuyersOnShipment: false, notifyBuyersOnRefund: true });

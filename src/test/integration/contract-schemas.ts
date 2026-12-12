@@ -32,6 +32,9 @@ export const storeSchema = z.object({
   allowedOrigins: z.array(z.string()),
   notifyBuyersOnShipment: z.boolean(),
   notifyBuyersOnRefund: z.boolean(),
+  notifyBuyersWhatsappOnOrder: z.boolean(),
+  notifyBuyersWhatsappOnShipment: z.boolean(),
+  notifyBuyersWhatsappOnRefund: z.boolean(),
   paymentsMode: z.enum(["test", "live", "none"]),
   createdAt: iso,
 });

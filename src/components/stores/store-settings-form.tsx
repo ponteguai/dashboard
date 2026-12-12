@@ -30,6 +30,8 @@ interface StoreSettingsFormProps {
   phoneSuggestions?: PhoneSuggestion[];
   /** Hostnames of the store's custom domains: they are removed when the store gets an external frontend (allowed origins). */
   domains?: string[];
+  /** False when the store has no connected WhatsApp channel: the WhatsApp notifications would not be sent. */
+  hasConnectedChannel?: boolean;
 }
 
 /** Whether the submitted allowed origins (hidden JSON list) have at least one filled entry. */
@@ -42,7 +44,7 @@ function hasOrigins(formData: FormData): boolean {
   }
 }
 
-export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions = [], domains = [] }: StoreSettingsFormProps) {
+export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions = [], domains = [], hasConnectedChannel = true }: StoreSettingsFormProps) {
   const action = useFormAction(updateStoreAction, { successMessage: "Configurações salvas." });
   const form = useClientValidation(action, validate);
   const [logoUploading, setLogoUploading] = useState(false);
@@ -163,6 +165,7 @@ export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions =
             <CardTitle>Notificações aos compradores</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            <h3 className="text-sm font-semibold">Por e-mail</h3>
             <label className="flex items-start gap-3">
               <Switch name="notifyBuyersOnShipment" defaultChecked={store.notifyBuyersOnShipment !== false} aria-describedby="notify-hint" className="mt-0.5" />
               <span className="text-sm">
@@ -179,6 +182,38 @@ export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions =
                 <span className="block font-medium">Avisar o comprador por e-mail quando houver reembolso</span>
                 <span id="notify-refund-hint" className="text-muted-foreground">
                   Envia um e-mail quando um reembolso do pedido é concluído (inclusive o registrado manualmente), uma vez por reembolso. Pedidos de clientes sem e-mail não recebem aviso.
+                </span>
+              </span>
+            </label>
+            <h3 className="border-t border-border pt-4 text-sm font-semibold">Por WhatsApp</h3>
+            <p className="text-sm text-muted-foreground">Só é enviado quando o pedido tem telefone, uma vez por evento, pelo canal de WhatsApp conectado desta loja.</p>
+            {!hasConnectedChannel ? (
+              <Alert tone="warning">Esta loja ainda não tem um canal de WhatsApp conectado, então nenhuma mensagem será enviada. Conecte um em «Canais».</Alert>
+            ) : null}
+            <label className="flex items-start gap-3">
+              <Switch name="notifyBuyersWhatsappOnOrder" defaultChecked={store.notifyBuyersWhatsappOnOrder === true} aria-describedby="notify-whatsapp-order-hint" className="mt-0.5" />
+              <span className="text-sm">
+                <span className="block font-medium">Avisar o comprador por WhatsApp quando o pedido for recebido</span>
+                <span id="notify-whatsapp-order-hint" className="text-muted-foreground">
+                  Envia uma mensagem com o resumo do pedido e, quando houver, o link de pagamento.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3">
+              <Switch name="notifyBuyersWhatsappOnShipment" defaultChecked={store.notifyBuyersWhatsappOnShipment === true} aria-describedby="notify-whatsapp-shipment-hint" className="mt-0.5" />
+              <span className="text-sm">
+                <span className="block font-medium">Avisar o comprador por WhatsApp quando o envio mudar de status</span>
+                <span id="notify-whatsapp-shipment-hint" className="text-muted-foreground">
+                  Envia uma mensagem quando um envio é postado (ou entra em trânsito), entregue ou tem problema na entrega.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3">
+              <Switch name="notifyBuyersWhatsappOnRefund" defaultChecked={store.notifyBuyersWhatsappOnRefund === true} aria-describedby="notify-whatsapp-refund-hint" className="mt-0.5" />
+              <span className="text-sm">
+                <span className="block font-medium">Avisar o comprador por WhatsApp quando houver reembolso</span>
+                <span id="notify-whatsapp-refund-hint" className="text-muted-foreground">
+                  Envia uma mensagem quando um reembolso do pedido é concluído (inclusive o registrado manualmente).
                 </span>
               </span>
             </label>

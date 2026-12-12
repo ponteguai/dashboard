@@ -384,6 +384,12 @@ export interface Store {
   notifyBuyersOnShipment: boolean;
   /** E-mail the buyer when a refund of their order succeeds. Defaults to true. */
   notifyBuyersOnRefund: boolean;
+  /** WhatsApp the buyer when they place an order. Defaults to false. */
+  notifyBuyersWhatsappOnOrder: boolean;
+  /** WhatsApp the buyer when a shipment is posted, delivered or has a problem. Defaults to false. */
+  notifyBuyersWhatsappOnShipment: boolean;
+  /** WhatsApp the buyer when a refund of their order succeeds. Defaults to false. */
+  notifyBuyersWhatsappOnRefund: boolean;
   /** `test`: the gateway key is a sandbox key, so new orders are test orders. `none`: no gateway credentials yet. */
   paymentsMode: PaymentsMode;
   createdAt: string;
@@ -401,6 +407,9 @@ export interface UpdateStoreInput {
   allowedOrigins?: string[];
   notifyBuyersOnShipment?: boolean;
   notifyBuyersOnRefund?: boolean;
+  notifyBuyersWhatsappOnOrder?: boolean;
+  notifyBuyersWhatsappOnShipment?: boolean;
+  notifyBuyersWhatsappOnRefund?: boolean;
 }
 
 export interface AdminStoreProduct {

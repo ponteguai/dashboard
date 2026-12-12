@@ -354,7 +354,7 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     const id = idFrom(created.redirectTo);
 
     s.store = parse<Store>(storeSchema, await stores.get(tenantId(), id));
-    expect(s.store).toMatchObject({ name: `Loja ${suffix}`, slug: s.storeSlug, status: "active", allowedOrigins: [], description: null, primaryColor: null, notifyBuyersOnShipment: true });
+    expect(s.store).toMatchObject({ name: `Loja ${suffix}`, slug: s.storeSlug, status: "active", allowedOrigins: [], description: null, primaryColor: null, notifyBuyersOnShipment: true, notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false });
 
     const duplicate = expectFail(await createStoreAction(null, fd({ name: "Outra", slug: s.storeSlug })));
     expect(duplicate.code).toBe("conflict");
@@ -427,6 +427,19 @@ describe.skipIf(!enabled)("API contract (live)", () => {
 
     const invalid = await apiError(stores.update(tenantId(), s.store.id, { notifyBuyersOnShipment: "yes" as unknown as boolean }));
     expect(invalid.status).toBe(400);
+  });
+
+  it("WhatsApp buyer notifications: off by default, the settings switches turn each one on and off (PATCH round trip)", async () => {
+    const form = (extra: Record<string, string>) =>
+      fd({ storeId: s.store.id, name: s.store.name, slug: s.store.slug, status: "active", description: "", logoUrl: "", primaryColor: "", contactEmail: "", contactPhone: "", allowedOrigins: "[]", notifyBuyersOnShipment: "on", notifyBuyersOnRefund: "on", ...extra });
+
+    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false });
+    expectOk(await updateStoreAction(null, form({ notifyBuyersWhatsappOnOrder: "on", notifyBuyersWhatsappOnRefund: "on" })));
+    expect(parse<Store>(storeSchema, await stores.get(tenantId(), s.store.id))).toMatchObject({ notifyBuyersWhatsappOnOrder: true, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: true });
+    expectOk(await updateStoreAction(null, form({})));
+    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false });
+    expect((await stores.update(tenantId(), s.store.id, { notifyBuyersWhatsappOnShipment: true })).notifyBuyersWhatsappOnShipment).toBe(true);
+    expect((await stores.update(tenantId(), s.store.id, { notifyBuyersWhatsappOnShipment: false })).notifyBuyersWhatsappOnShipment).toBe(false);
   });
 
   it("GET /stores/:id maps 404 and malformed ids; orNotFound turns both into the 404 page", async () => {

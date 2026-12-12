@@ -101,11 +101,14 @@ export default async function StorePage({ params, searchParams }: { params: Prom
 
 async function Settings({ store, tenantId, readOnly }: { store: Store; tenantId: string; readOnly: boolean }) {
   // The connected numbers are only a convenience for the contact phone: a failure to read them never blocks the form
-  const [channelList, agentList, domainList] = await Promise.all([
-    readOnly ? [] : channels.list(tenantId).catch(() => []),
+  const [channelResult, agentList, domainList] = await Promise.all([
+    readOnly ? [] : channels.list(tenantId).catch(() => null),
     readOnly ? [] : agents.list(tenantId).catch(() => []),
     readOnly ? [] : stores.listDomains(tenantId, store.id).catch(() => []),
   ]);
+  const channelList = channelResult ?? [];
+  // Without the list (read-only user or a failed read) no warning is shown: it would be misleading
+  const hasConnectedChannel = readOnly || channelResult === null || channelList.some((channel) => channel.storeId === store.id && channel.status === "connected");
   return (
     <StoreSettingsForm
       key={JSON.stringify(store)}
@@ -114,6 +117,7 @@ async function Settings({ store, tenantId, readOnly }: { store: Store; tenantId:
       uploads={uploadsConfigFromEnv()}
       phoneSuggestions={contactPhoneSuggestions(store.id, channelList, agentList)}
       domains={domainList.map((domain) => domain.hostname)}
+      hasConnectedChannel={hasConnectedChannel}
     />
   );
 }
