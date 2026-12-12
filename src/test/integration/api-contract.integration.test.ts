@@ -121,9 +121,11 @@ import type {
   AdminDomain,
   AdminFeePeriod,
   AdminOverview,
+  AdminPlan,
   AdminRefund,
   AdminResolvedRefund,
   AdminTenantDetail,
+  AdminTenantPlanGrants,
   AdminTenantRow,
   AuditLog,
   Carrier,
@@ -175,9 +177,11 @@ import {
   adminDomainSchema,
   adminFeePeriodSchema,
   adminOverviewSchema,
+  adminPlanSchema,
   adminRefundSchema,
   adminResolvedRefundSchema,
   adminTenantDetailSchema,
+  adminTenantPlanGrantsSchema,
   adminTenantRowSchema,
   auditLogSchema,
   carrierSchema,
@@ -2242,6 +2246,10 @@ describe.skipIf(!enabled)("API contract (live)", () => {
       expect(gmvBars(detail.gmvByMonth).length).toBe(detail.gmvByMonth.length);
       expect((await apiError(admin.tenant(randomUUID()))).status).toBe(404);
       expect((await apiError(admin.tenant("not-a-uuid"))).status).toBe(400);
+      expect(detail.plan.source).toBe(detail.planGrant ? "grant" : detail.subscription ? detail.plan.source : "default");
+      const grants = parse<AdminTenantPlanGrants>(adminTenantPlanGrantsSchema, await admin.planGrants(tenantId()));
+      expect(grants.active?.id ?? null).toBe(detail.planGrant?.id ?? null);
+      expect((await apiError(admin.planGrants(randomUUID()))).status).toBe(404);
 
       const trail = await admin.auditLogs({ tenantId: tenantId(), action: "order.", limit: 5 });
       expect(parseList<AdminAuditLog>(adminAuditLogSchema, trail.items).every((entry) => entry.tenantId === tenantId())).toBe(true);
@@ -2260,6 +2268,11 @@ describe.skipIf(!enabled)("API contract (live)", () => {
       for (const status of [undefined, "invoiced", "paid", "overdue"]) parseList<AdminFeePeriod>(adminFeePeriodSchema, (await admin.feePeriods({ status })).items);
       for (const status of [undefined, "pending", "succeeded", "failed"]) parseList<AdminRefund>(adminRefundSchema, (await admin.refunds({ status })).items);
       expect((await apiError(admin.feePeriods({ status: "nope" }))).status).toBe(400);
+
+      const plans = parseList<AdminPlan>(adminPlanSchema, (await admin.plans()).items);
+      expect(plans.filter((plan) => plan.isDefault)).toHaveLength(1);
+      expect(parse<AdminPlan>(adminPlanSchema, await admin.plan(plans[0]!.id)).id).toBe(plans[0]!.id);
+      expect((await apiError(admin.plan(randomUUID()))).status).toBe(404);
     });
   });
 

@@ -4,6 +4,58 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota
 [versionamento semântico](https://semver.org/lang/pt-BR/) quando passar a publicar versões.
 
+## [0.3.0] - 2026-12-11
+
+### Added
+
+- **Monitoramento de erros com Sentry** (`@sentry/nextjs`, organização `ponteguai`, projeto `dashboard`), no mesmo padrão
+  da API: servidor (Node.js e edge), navegador, `onRequestError` e as fronteiras de erro (`error.tsx`,
+  `(dashboard)/error.tsx`, `admin/error.tsx`, `global-error.tsx`). Variáveis novas, todas opcionais e vazias por padrão
+  (sem DSN tudo é *no-op*): `NEXT_PUBLIC_SENTRY_DSN` e `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (um valor só para servidor, *edge* e navegador, lido no build),
+  `SENTRY_TRACES_SAMPLE_RATE` (padrão 0) e `SENTRY_AUTH_TOKEN` (só no build, envia os
+  *source maps*; sem ele o build não muda). A *release* é a versão do `package.json`. Privacidade (LGPD): sem dados
+  pessoais por padrão, sem *session replay*; *cookies*, `Authorization`, corpos de requisição e *query strings* são
+  removidos e e-mail, CPF/CNPJ, CEP, telefone e tokens são mascarados antes do envio; só o id do usuário (Clerk) e o id da
+  empresa vão como identificação. Não são reportados `redirect`/`notFound`, requisições abortadas nem erros 4xx da API.
+  A CSP passa a liberar no `connect-src` o host de ingestão derivado de `NEXT_PUBLIC_SENTRY_DSN` (sem `tunnelRoute`). O
+  Dockerfile ganha os argumentos `NEXT_PUBLIC_SENTRY_DSN` e `NEXT_PUBLIC_SENTRY_ENVIRONMENT` e o segredo opcional
+  `sentry_auth_token`.
+- **Administração da plataforma (exige a API 0.4.0)**:
+  - **Plano concedido**: no detalhe da empresa, conceder um plano sem Stripe (cortesia), com motivo e data de término
+    opcional, ver o histórico e revogar; selo de origem do plano (Concedido / Assinatura / Padrão) na lista de empresas; na
+    assinatura da própria empresa, aviso "Plano concedido pela plataforma até dd/mm/aaaa".
+  - **Comunicados** (`/admin/announcements`): rascunho com assunto, mensagem e público (todas as empresas ativas, por plano
+    ou empresas específicas), pré-visualização, envio de teste para você e envio confirmado com o número de empresas e
+    e-mails, com progresso e falhas.
+  - **Excluir empresa**: "Zona de perigo" no detalhe da empresa, só para empresas suspensas, com confirmação pelo nome
+    exato, andamento por etapa e opção de retomar.
+  - **Saúde da plataforma** (`/admin/health`): situação de cada integração (configurada, último sucesso, último erro),
+    versões da API e do MCP, migrações, falhas de tarefas de IA e teste ao vivo do modelo de linguagem e do WhatsApp; a visão
+    geral mostra um aviso quando a plataforma não está operacional.
+  - **Canais de WhatsApp** (`/admin/channels`) de todas as empresas, com o motivo de atenção e filtros, e **Uso de IA**
+    (`/admin/ai-usage`): consumo mensal por empresa com barra do limite do plano (destaque a partir de 80% e 100%) e custo
+    estimado; a visão geral mostra quantos canais precisam de atenção.
+  - **Busca global** (`/admin/search`, caixa no cabeçalho do admin): empresas, lojas (slug atual ou antigo), domínios e
+    origens, membros (e-mail) e ids colados, com link para a empresa.
+  - O detalhe da empresa passa a mostrar o uso real de agentes, respostas de IA e design (antes sempre 0; correção na API).
+- **Ferramenta "Consultar catálogo" envia fotos**: a descrição passa a dizer que o agente também envia as fotos dos
+  produtos quando o cliente pede (recurso da API 0.4.0, sem opção nova).
+- **Modelo de instruções para agentes novos**: o campo «Instruções (prompt)» de um agente novo já vem preenchido com um
+  modelo para quem não é técnico (tom de voz, sobre a loja, horário de atendimento, pagamento, entrega e prazos, trocas e
+  devoluções, perguntas frequentes), com os trechos da loja entre colchetes. O formulário avisa quantos trechos entre
+  colchetes ainda faltam preencher, e com o campo vazio o botão «Usar modelo de instruções» insere o modelo de novo
+  (`AGENT_PROMPT_TEMPLATE`, `unfilledTemplateParts`). Agentes existentes não mudam.
+- **Planos de assinatura na administração** (`/admin/plans`, item «Planos» do menu do admin): lista dos planos (ordem,
+  status Ativo/Arquivado/Padrão, preço mensal, taxa em %, limites, dias de teste e assinantes), **Novo plano**
+  (`/admin/plans/new`: chave, nome, descrição, preço mensal em reais ou um preço já existente no Stripe, taxa em percentual
+  — «2» ou «1,5» —, os seis limites com a opção «Ilimitado», dias de teste e ordem; envia `Idempotency-Key`, reaproveitada
+  em novas tentativas com os mesmos dados) e o **detalhe** (`/admin/plans/[id]`: edição dos campos, com o aviso de que a
+  taxa vale a partir da próxima fatura de renovação; card «Preço mensal» com histórico de preços e assinantes por preço e
+  «Novo preço» com confirmação — os assinantes atuais mantêm o preço antigo, e o aviso quando o portal do cliente do
+  Stripe precisa ser atualizado à mão —; arquivar/reativar com confirmação). O plano padrão é editável, mas não tem preço,
+  teste nem arquivamento. Sem Stripe configurado, a tela explica que só o plano padrão pode ser editado. Usa
+  `/v1/admin/billing/plans` da API.
+
 ## [0.2.0] - 2026-12-11
 
 ### Changed

@@ -1,23 +1,56 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
+import { admin } from "@/lib/api/admin";
+import type { AdminHealth } from "@/lib/api/types";
 import { getAdminOverview } from "@/lib/auth/admin";
+import { healthReasonText, healthStatusMeta } from "@/lib/domain/admin-health";
 import { formatDateTime } from "@/lib/format/date";
 import { formatBRL } from "@/lib/format/money";
 import { testOrdersLabel } from "@/lib/domain/test-mode";
 
 export const metadata: Metadata = { title: "Visão geral" };
 
+function HealthBanner({ health }: { health: AdminHealth }) {
+  const status = healthStatusMeta(health.status);
+  return (
+    <Alert tone={health.status === "down" ? "danger" : "warning"} title={status.title} className="mb-6">
+      <ul className="list-disc space-y-1 pl-4">
+        {health.reasons.slice(0, 3).map((reason, index) => (
+          <li key={`${reason.code}-${reason.integration ?? index}`}>{healthReasonText(reason)}</li>
+        ))}
+      </ul>
+      <Link href="/admin/health" className="mt-1 inline-block font-medium underline">
+        Ver saúde da plataforma
+      </Link>
+    </Alert>
+  );
+}
+
+/** Channels needing attention (from `X-Total-Count`); null when the API cannot tell (an older API without the route). */
+async function channelsNeedingAttention(): Promise<number | null> {
+  try {
+    const page = await admin.channels({ attention: true, limit: 1 });
+    return page.total ?? page.items.length;
+  } catch {
+    return null;
+  }
+}
+
 export default async function AdminOverviewPage() {
-  const overview = await getAdminOverview();
-  const attention = overview.aiJobs.dead + overview.aiJobs.failed + overview.domains.pending + overview.domains.failed + overview.feePeriodsOverdue;
+  // The health and channel calls never fail the overview: an older API (404) or a hiccup simply hides them
+  const [overview, health, channelsAttention] = await Promise.all([getAdminOverview(), admin.health().catch(() => null), channelsNeedingAttention()]);
+  const attention = overview.aiJobs.dead + overview.aiJobs.failed + overview.domains.pending + overview.domains.failed + overview.feePeriodsOverdue + (channelsAttention ?? 0);
 
   return (
     <>
       <PageHeader title="Visão geral" description={`Dados de ${formatDateTime(overview.generatedAt)}. GMV já desconta reembolsos; MRR é uma estimativa (assinaturas ativas).`} />
+
+      {health && health.status !== "ok" ? <HealthBanner health={health} /> : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Empresas" value={overview.tenants.total} hint={`${overview.tenants.byStatus.active} ativas · ${overview.tenants.byStatus.suspended} suspensas`} href="/admin/tenants" />
@@ -77,6 +110,14 @@ export default async function AdminOverviewPage() {
                 </Link>
                 <span className="font-medium tabular-nums">{overview.domains.failed}</span>
               </li>
+              {channelsAttention !== null ? (
+                <li className="flex justify-between gap-3">
+                  <Link href="/admin/channels?attention=1" className="text-primary hover:underline">
+                    Canais de WhatsApp com atenção (desconectados, sem agente ou sem responder)
+                  </Link>
+                  <span className="font-medium tabular-nums">{channelsAttention}</span>
+                </li>
+              ) : null}
               <li className="flex justify-between gap-3">
                 <Link href="/admin/tenants?status=suspended" className="text-primary hover:underline">
                   Empresas suspensas

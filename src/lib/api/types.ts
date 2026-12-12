@@ -612,7 +612,12 @@ export interface PlanView {
 export interface BillingOverview {
   enabled: boolean;
   plans: PlanView[];
+  /** The plan in force: an active plan grant first, then the subscription, then the default plan. */
   currentPlan: PlanView;
+  /** Where `currentPlan` comes from (absent on API versions before plan grants). */
+  planSource?: PlanSource;
+  /** The active plan grant (given by the platform, no payment), when it decides `currentPlan`. */
+  grant?: { planKey: string; startsAt: string; expiresAt: string | null } | null;
   subscription: {
     status: SubscriptionStatus;
     planKey: string | null;
@@ -810,12 +815,20 @@ export interface AdminOverview {
   feePeriodsOverdue: number;
 }
 
+/** Where a tenant's plan comes from: a platform grant (no payment), a Stripe subscription or the default plan. */
+export type PlanSource = "grant" | "subscription" | "default";
+
 export interface AdminTenantRow {
   id: string;
   name: string;
   status: TenantStatus;
+  /** The effective plan (grant, else subscription, else default). */
   planKey: string;
   planName: string;
+  /** Absent on API versions before plan grants. */
+  planSource?: PlanSource;
+  /** Expiry of the active plan grant; null without a grant or when it never expires. */
+  grantExpiresAt?: string | null;
   subscriptionStatus: string;
   stores: number;
   members: number;
@@ -838,7 +851,9 @@ export interface AdminTenantDetail {
     domains: Array<{ hostname: string; status: DomainStatus }>;
   }>;
   subscription: { status: string; planKey: string | null; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean } | null;
-  plan: { key: string; name: string };
+  plan: { key: string; name: string; source: PlanSource };
+  /** The active plan grant, when there is one. */
+  planGrant: { id: string; planKey: string; planName: string; reason: string; grantedBy: string; startsAt: string; expiresAt: string | null; createdAt: string } | null;
   usage: { [K in keyof PlanUsage]: { used: number; limit: number | null } };
   /** Live orders only. */
   gmvByMonth: Array<{ month: string; gmvCents: number; orders: number }>;
@@ -848,6 +863,28 @@ export interface AdminTenantDetail {
   /** AI jobs of the tenant by status. */
   aiJobs: Record<string, number>;
   recentAudit: AdminAuditLog[];
+}
+
+export type TenantDeletionStep = "billing" | "secrets" | "whatsapp" | "domains" | "storage" | "data";
+
+/** Progress (or, once `completed`, the platform's record) of the irreversible deletion of a company. */
+export interface AdminTenantDeletion {
+  tenantId: string;
+  tenantName: string;
+  /** Clerk user id of the platform admin who asked. */
+  requestedBy: string;
+  status: "running" | "failed" | "completed";
+  steps: Array<{ key: TenantDeletionStep; done: boolean }>;
+  completedSteps: TenantDeletionStep[];
+  /** Counts per step and the subscription outcome; never personal data. */
+  report: Record<string, number | string>;
+  lastError: string | null;
+  attempts: number;
+  requestedAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  /** `failed`, or interrupted (`running` without progress for 15 min): asking again resumes it. */
+  resumable: boolean;
 }
 
 export interface AdminAiJob {
@@ -869,6 +906,53 @@ export interface AdminDomain {
   status: DomainStatus;
   lastError: string | null;
   updatedAt: string;
+}
+
+/** Most severe first (`GET /v1/admin/channels`). */
+export type ChannelAttentionReason = "disconnected" | "no_agent" | "agent_inactive" | "agent_not_answering";
+
+/** A WhatsApp channel of any company (`GET /v1/admin/channels`). Never carries credentials or contact numbers. */
+export interface AdminChannel {
+  id: string;
+  tenant: { id: string; name: string };
+  store: { id: string; name: string; slug: string };
+  name: string;
+  integration: ChannelIntegration;
+  /** As last stored from the provider's events. */
+  status: ChannelStatus;
+  /** The channel's own number, when known. */
+  phoneNumber: string | null;
+  createdAt: string;
+  agent: { id: string; name: string; active: boolean } | null;
+  lastInboundAt: string | null;
+  /** Agent or staff. */
+  lastOutboundAt: string | null;
+  /** Conversations waiting for a person. */
+  humanConversations: number;
+  unansweredConversations: number;
+  attention: boolean;
+  attentionReasons: ChannelAttentionReason[];
+}
+
+export interface AdminAiUsageRow {
+  tenant: { id: string; name: string; status: "active" | "suspended" };
+  /** The company's plan today (also for past months). */
+  plan: { key: string; name: string };
+  aiReplies: { used: number; limit: number | null; percentUsed: number | null };
+  designRuns: { used: number; limit: number | null; percentUsed: number | null };
+  aiJobs: { dead: number; failed: number };
+  /** An estimate from assumed unit costs, not a provider bill. */
+  estimatedCostCents: number;
+}
+
+/** `GET /v1/admin/ai-usage`: totals cover every company; `items` is one page (`X-Total-Count` = companies). */
+export interface AdminAiUsage {
+  month: string;
+  periodStart: string;
+  periodEnd: string;
+  unitCostCents: { aiReply: number; designRun: number };
+  totals: { tenants: number; aiReplies: number; designRuns: number; aiJobsDead: number; aiJobsFailed: number; estimatedCostCents: number };
+  items: AdminAiUsageRow[];
 }
 
 export interface AdminFeePeriod {
@@ -911,6 +995,249 @@ export interface ResolveRefundInput {
 
 /** The refund after `POST /v1/admin/refunds/:id/resolve`. */
 export type AdminResolvedRefund = Refund & { tenantId: string };
+
+export type AdminSearchKind = "tenant" | "store" | "domain" | "member" | "order";
+export type AdminSearchField =
+  | "tenant_id"
+  | "tenant_name"
+  | "store_id"
+  | "store_slug"
+  | "store_former_slug"
+  | "store_name"
+  | "domain_hostname"
+  | "allowed_origin"
+  | "member_email"
+  | "member_name"
+  | "order_id";
+
+/** One hit of `GET /v1/admin/search` (exact matches first, at most 20 per kind). */
+export interface AdminSearchResult {
+  kind: AdminSearchKind;
+  /** Tenant/store name, hostname or origin, `Nome <e-mail>` of a member, order id. */
+  label: string;
+  /** The member's role, the domain's or the order's status. */
+  detail: string | null;
+  tenant: { id: string; name: string; status: "active" | "suspended" };
+  store: { id: string; name: string; slug: string } | null;
+  matched: { field: AdminSearchField; value: string; exact: boolean };
+}
+
+export interface AdminSearchResponse {
+  query: string;
+  results: AdminSearchResult[];
+}
+
+/** A Stripe price of a plan. Prices are immutable: a change creates a new one and retires the old one. */
+export interface AdminPlanPrice {
+  id: string;
+  stripePriceId: string;
+  amountCents: number;
+  status: "current" | "retired";
+  createdAt: string;
+  /** Entitled subscriptions (trialing, active, past_due) still on this price. */
+  subscribers: number;
+}
+
+/** A subscription plan as the platform admin sees it (`GET /v1/admin/billing/plans[/:id]`). */
+export interface AdminPlan {
+  id: string;
+  /** Immutable slug; also what subscriptions store as `planKey`. */
+  key: string;
+  name: string;
+  description: string | null;
+  /** Basis points: 100 = 1%. */
+  feeBps: number;
+  limits: PlanLimits;
+  trialDays: number;
+  /** The plan of tenants without a paid subscription: never has a price, a trial, nor is archived. */
+  isDefault: boolean;
+  status: "active" | "archived";
+  sortOrder: number;
+  stripeProductId: string | null;
+  /** Current price first, then the retired ones. */
+  prices: AdminPlanPrice[];
+  /** Entitled subscriptions on the plan; null for the default plan. */
+  subscribers: number | null;
+}
+
+/** `POST /v1/admin/billing/plans` (exactly one of `monthlyPriceCents` / `stripePriceId`). */
+export interface CreatePlanInput {
+  key: string;
+  name: string;
+  description?: string;
+  feeBps: number;
+  limits: PlanLimits;
+  trialDays?: number;
+  sortOrder?: number;
+  monthlyPriceCents?: number;
+  stripePriceId?: string;
+}
+
+/** `PATCH /v1/admin/billing/plans/:id` (`limits` replaces all six; the key never changes). */
+export interface UpdatePlanInput {
+  name?: string;
+  description?: string | null;
+  feeBps?: number;
+  limits?: PlanLimits;
+  trialDays?: number;
+  sortOrder?: number;
+}
+
+/** `POST /v1/admin/billing/plans/:id/price`. */
+export interface AdminPlanPriceChange {
+  plan: AdminPlan;
+  /** Subscribers still paying a retired (grandfathered) price. */
+  subscribersOnRetiredPrices: number;
+  /** `manual`: the new price must be added to the Stripe customer portal by hand. */
+  portalSync: "done" | "manual";
+}
+
+export type PlanGrantStatus = "scheduled" | "active" | "expired" | "revoked";
+
+/** A plan the platform gave a tenant without Stripe (`/v1/admin/tenants/:id/plan-grant`). */
+export interface AdminPlanGrant {
+  id: string;
+  planKey: string;
+  /** The plan's current name. */
+  planName: string;
+  reason: string;
+  /** Clerk user id of the admin who granted it. */
+  grantedBy: string;
+  startsAt: string;
+  /** null = until revoked. */
+  expiresAt: string | null;
+  /** Also set when a newer grant replaced this one. */
+  revokedAt: string | null;
+  revokedBy: string | null;
+  createdAt: string;
+  status: PlanGrantStatus;
+}
+
+export interface AdminTenantPlanGrants {
+  active: AdminPlanGrant | null;
+  /** Newest first (at most 50), the active one included. */
+  history: AdminPlanGrant[];
+}
+
+/** `POST /v1/admin/tenants/:id/plan-grant`: `expiresAt` is an ISO date-time with a time zone (omit for no expiry). */
+export interface GrantPlanInput {
+  planKey: string;
+  reason: string;
+  expiresAt?: string;
+}
+
+// ---- Announcements (platform admin: service notices e-mailed to the companies' owners)
+
+export type AnnouncementAudience = "all_active" | "plan" | "tenants";
+export type AnnouncementRecipientRoles = "owners" | "owners_admins";
+export type AnnouncementStatus = "draft" | "sending" | "sent" | "failed";
+
+/** `GET /v1/admin/announcements[/:id]`. */
+export interface AdminAnnouncement {
+  id: string;
+  subject: string;
+  /** Plain text with markdown-lite rules (paragraphs, `- ` bullets, `# ` heading, `**bold**`, links); the API escapes it. */
+  body: string;
+  audience: AnnouncementAudience;
+  planKeys: string[];
+  tenantIds: string[];
+  recipientRoles: AnnouncementRecipientRoles;
+  /** Only for `plan` / `tenants`: suspended companies are excluded unless true. */
+  includeSuspended: boolean;
+  status: AnnouncementStatus;
+  /** Clerk user id of the admin who wrote it. */
+  createdBy: string;
+  sendRequestedAt: string | null;
+  /** When the last delivery finished. */
+  sentAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  counts: { recipients: number; sent: number; failed: number; pending: number };
+}
+
+export interface AdminAnnouncementFailure {
+  tenantId: string;
+  tenantName: string | null;
+  email: string;
+  /** `pending`: failed an attempt and will be tried again. */
+  status: "pending" | "failed";
+  attempts: number;
+  error: string | null;
+  updatedAt: string;
+}
+
+export interface AdminAnnouncementDetail extends AdminAnnouncement {
+  /** Drafts only: who would receive it right now (`emails` is what `send` must confirm). */
+  audienceSize: { companies: number; emails: number } | null;
+  /** Up to 100, most recent first. */
+  failures: AdminAnnouncementFailure[];
+}
+
+/** `POST /v1/admin/announcements`. */
+export interface CreateAnnouncementInput {
+  subject: string;
+  body: string;
+  audience: AnnouncementAudience;
+  planKeys?: string[];
+  tenantIds?: string[];
+  recipientRoles?: AnnouncementRecipientRoles;
+  includeSuspended?: boolean;
+}
+
+/** `PATCH /v1/admin/announcements/:id` (drafts only). */
+export type UpdateAnnouncementInput = Partial<CreateAnnouncementInput>;
+
+/** `POST /v1/admin/announcements/:id/preview`: the e-mail exactly as sent. */
+export interface AdminAnnouncementPreview {
+  subject: string;
+  html: string;
+  text: string;
+}
+
+// ---- Platform health (`GET /v1/admin/health`)
+
+export type PlatformHealthStatus = "ok" | "degraded" | "down";
+export type IntegrationState = "ok" | "failing" | "down" | "disabled" | "unknown";
+export type IntegrationName = "database" | "redis" | "llm" | "design_llm" | "evolution" | "email" | "stripe" | "storage" | "vercel_domains" | "clerk" | "sentry" | "mcp_server";
+export type HealthReasonCode = "database_unreachable" | "migrations_pending" | "signals_unavailable" | "redis_unreachable" | "integration_failing" | "mcp_unreachable" | "ai_jobs_dead";
+
+/** One integration: configuration facts (never secrets) and what the API process that answered saw since it started. */
+export interface AdminIntegrationHealth {
+  name: IntegrationName;
+  configured: boolean;
+  state: IntegrationState;
+  /** The state comes from real calls (or a live check), not only from the configuration. */
+  observed: boolean;
+  details: Record<string, string | number | boolean | null>;
+  lastSuccessAt: string | null;
+  lastFailureAt: string | null;
+  /** Scrubbed provider message (usually English). */
+  lastError: string | null;
+  consecutiveFailures: number;
+}
+
+export interface AdminHealth {
+  generatedAt: string;
+  status: PlatformHealthStatus;
+  reasons: Array<{ code: HealthReasonCode; severity: "degraded" | "down"; integration: IntegrationName | null; message: string }>;
+  api: { version: string; nodeVersion: string; environment: string; startedAt: string; uptimeSeconds: number };
+  /** Null when the database could not be read. */
+  migrations: { applied: number; available: number; pending: string[] } | null;
+  mcpServer: { configured: boolean; reachable: boolean | null; version: string | null };
+  integrations: AdminIntegrationHealth[];
+  aiJobs: { dead24h: number; failed24h: number; retrying: number; latestError: { message: string; at: string } | null } | null;
+  domains: { failed: number } | null;
+  feePeriodsOverdue: number | null;
+}
+
+/** `POST /v1/admin/health/check/:integration` (only `llm` and `evolution` have a live check). */
+export interface AdminIntegrationCheck {
+  integration: "llm" | "evolution";
+  ok: boolean;
+  detail: string;
+  latencyMs: number;
+  checkedAt: string;
+}
 
 // ---- AI access (authenticated MCP server)
 

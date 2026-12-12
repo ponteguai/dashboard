@@ -18,6 +18,8 @@ export interface CspOptions {
   storefrontUrl?: string;
   /** `NEXT_PUBLIC_STORAGE_ORIGIN`: where the browser PUTs uploaded images (e.g. `https://<project>.supabase.co`). */
   storageOrigin?: string;
+  /** `NEXT_PUBLIC_SENTRY_DSN`: the ingest host the browser reports errors to is derived from it (`connect-src`). */
+  sentryDsn?: string;
 }
 
 /** `https://host[:port]` of a configured URL, or null when it is missing/invalid (only http(s) can be framed). */
@@ -43,12 +45,14 @@ export function storefrontFrameSources({ storefrontUrl }: Pick<CspOptions, "stor
  * telemetry) and tenant-provided https images (product photos, logos). The browser never calls the API (Server Actions and
  * Server Components do), so `connect-src` does not list it. Only the configured storefront can be embedded.
  */
-export function buildCsp({ isDev = false, publishableKey, storefrontUrl, storageOrigin }: CspOptions = {}): string {
+export function buildCsp({ isDev = false, publishableKey, storefrontUrl, storageOrigin, sentryDsn }: CspOptions = {}): string {
   const clerkHost = clerkFrontendHost(publishableKey);
   const clerkSources = ["https://*.clerk.accounts.dev", "https://*.clerk.com", ...(clerkHost ? [`https://${clerkHost}`] : [])];
   // Image uploads: the browser PUTs the file straight to the storage (connect-src) and shows it back (img-src: https: is
   // already allowed, but a development storage on http://localhost is not)
   const storage = originOf(storageOrigin);
+  // Error reports: `https://<key>@<org>.ingest.sentry.io/<project>` -> its origin (the key is not part of an origin)
+  const sentry = originOf(sentryDsn);
 
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
@@ -56,7 +60,7 @@ export function buildCsp({ isDev = false, publishableKey, storefrontUrl, storage
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", "https:", ...(storage ? [storage] : []), ...(isDev ? ["http://localhost:*", "http://127.0.0.1:*"] : [])],
     "font-src": ["'self'", "data:"],
-    "connect-src": ["'self'", ...clerkSources, "https://clerk-telemetry.com", ...(storage ? [storage] : []), ...(isDev ? ["ws:", "http://localhost:*"] : [])],
+    "connect-src": ["'self'", ...clerkSources, "https://clerk-telemetry.com", ...(storage ? [storage] : []), ...(sentry ? [sentry] : []), ...(isDev ? ["ws:", "http://localhost:*"] : [])],
     "frame-src": [
       "'self'",
       ...clerkSources,

@@ -287,7 +287,7 @@ test.describe('dashboard', () => {
       await page.goto('/admin');
       await expect(page.getByRole('heading', { level: 1, name: 'Visão geral' })).toBeVisible();
       const nav = page.getByRole('navigation', { name: 'Seções da administração' });
-      for (const section of ['Empresas', 'Auditoria', 'Tarefas de IA', 'Reembolsos pendentes', 'Domínios', 'Taxas de cobrança']) {
+      for (const section of ['Empresas', 'Auditoria', 'Tarefas de IA', 'Reembolsos pendentes', 'Domínios', 'Taxas de cobrança', 'Planos']) {
         await nav.getByRole('link', { name: section }).click();
         await expect(page.getByRole('heading', { level: 1, name: section })).toBeVisible();
       }

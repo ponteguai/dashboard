@@ -22,10 +22,15 @@ ARG NEXT_PUBLIC_APP_URL
 ARG NEXT_PUBLIC_STOREFRONT_URL
 ARG NEXT_PUBLIC_STOREFRONT_ORDER_PATH=/pedido/{token}
 ARG NEXT_PUBLIC_STORAGE_ORIGIN
+ARG NEXT_PUBLIC_SENTRY_DSN
+ARG NEXT_PUBLIC_SENTRY_ENVIRONMENT
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # `next build` only needs *a* Clerk secret to initialise; the real CLERK_SECRET_KEY is a runtime variable and never enters the image.
-RUN CLERK_SECRET_KEY=sk_test_build_only pnpm build
+# SENTRY_AUTH_TOKEN (source map upload) is an optional BuildKit secret (`docker build --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN`):
+# it is only mounted for this command, so it never enters a layer or the image. Without it the build does not touch Sentry.
+RUN --mount=type=secret,id=sentry_auth_token \
+    SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)" CLERK_SECRET_KEY=sk_test_build_only pnpm build
 
 FROM node:22-alpine AS runner
 ENV NODE_ENV=production \
@@ -41,5 +46,5 @@ USER nextjs
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-# Runtime variables (not baked in): API_URL, CLERK_SECRET_KEY
+# Runtime variables (not baked in): API_URL, CLERK_SECRET_KEY, and optionally SENTRY_TRACES_SAMPLE_RATE. The Sentry DSN and environment are NEXT_PUBLIC_* build args.
 CMD ["node", "server.js"]

@@ -41,6 +41,10 @@ commite chaves reais.
 | `NEXT_PUBLIC_STOREFRONT_ORDER_PATH` | (opcional, **build**) caminho da página do pedido; padrão `/pedido/{token}`. |
 | `NEXT_PUBLIC_STORAGE_ORIGIN` | (opcional, **build**) origem do armazenamento para onde o navegador envia imagens (Supabase: `https://<ref>.supabase.co`); entra no `connect-src`/`img-src` da CSP. Sem ela, em produção, só a URL manual de imagem fica disponível. Veja "Envio de imagens". |
 | `PORT`, `HOSTNAME` | Servidor `standalone`/Docker (padrões `3000` e `0.0.0.0` na imagem). |
+| `NEXT_PUBLIC_SENTRY_DSN` | (opcional, **build**) DSN do projeto `dashboard` no Sentry, único para o servidor (Node.js e edge) e para o navegador; o host de ingestão entra no `connect-src` da CSP. Vazio: Sentry desligado. Veja "Monitoramento de erros (Sentry)". |
+| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | (opcional, **build**) nome do ambiente no Sentry (servidor e navegador). Padrão: `NODE_ENV`. |
+| `SENTRY_TRACES_SAMPLE_RATE` | (opcional, execução) fração (0 a 1) das requisições do servidor com *tracing*. Padrão `0` (o navegador nunca envia desempenho). |
+| `SENTRY_AUTH_TOKEN` | (opcional, só no **build**; nunca `NEXT_PUBLIC_`) envia os *source maps* ao Sentry (org `ponteguai`, projeto `dashboard`). Sem ele o build não toca no Sentry. |
 | `API_URL` + `TEST_BEARER_TOKEN` (+ `TEST_ADMIN_BEARER_TOKEN`, `TEST_FAKE_PAGARME_PORT`, `TEST_DATABASE_ADMIN_URL` + `TEST_PG_MODULE_DIR`, `TEST_MCP_URL`, `TEST_DESIGN_AI_PER_HOUR`, `TEST_UPLOADS_PER_STORE_PER_MINUTE`) | Só para `pnpm test:integration` (veja "Teste de contrato"). O painel **não** tem variável para administradores: quem é admin é decidido pela API (`PLATFORM_ADMIN_USER_IDS`). |
 
 `NEXT_PUBLIC_*` são lidas em **tempo de build** (entram no JavaScript do navegador e na CSP): mudar uma exige novo
@@ -377,7 +381,82 @@ Back-office da equipe da plataforma, visualmente distinto (faixa escura "Adminis
 - **Telas**: Visão geral, Empresas (busca, status, plano, paginação com total), Detalhe da empresa (perfil, membros, lojas
   e domínios, assinatura, uso x limites (as seis dimensões, com os contadores mensais), GMV por mês em barras acessíveis, tarefas de IA, atividade recente, **suspender /
   reativar** com motivo obrigatório e confirmação, auditado), Auditoria (todas as empresas), Tarefas de IA (`dead|failed`
-  + reenfileirar), **Reembolsos pendentes**, Domínios e Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período).
+  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período), **Planos** e **Comunicados**.
+  reativar** com motivo obrigatório e confirmação, auditado, e a **Zona de perigo**), Auditoria (todas as empresas), Tarefas de IA (`dead|failed`
+  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período) e **Planos**.
+- **Excluir empresa** (Zona de perigo no detalhe da empresa; API `POST /v1/admin/tenants/:id/delete` e
+  `GET /v1/admin/tenants/:id/deletion`): é também como um pedido de exclusão de dados (LGPD) da empresa inteira é atendido.
+  Só para empresa **suspensa**; o diálogo explica o que é apagado e só habilita «Excluir definitivamente» quando o nome
+  exato da empresa é digitado (`confirmationMatches` em `lib/domain/tenant-deletion.ts`; a API confere de novo). A API
+  responde 202 e roda as etapas em segundo plano (assinatura no Stripe e taxa final, credenciais, WhatsApp, domínios,
+  arquivos, dados); o cartão mostra o andamento por etapa consultando `getTenantDeletionAction` a cada 3 s (até 10 min) e,
+  ao concluir, volta para a lista, onde a empresa não aparece mais. Se uma etapa falhar (ou a exclusão parar por 15 min),
+  mostra o motivo e «Retomar exclusão» (pede o nome de novo; o que já foi feito não é refeito). Com uma exclusão
+  registrada o botão de reativar some (a API recusa com 409).
+  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período), **Planos** e **Saúde da plataforma**.
+- **Saúde da plataforma** (`/admin/health`; API `GET /v1/admin/health`): situação geral (Operacional / Degradada / Fora do
+  ar) com os motivos em português, versão e tempo no ar da API, migrações aplicadas x disponíveis, servidor MCP, tarefas de
+  IA mortas/com falha nas últimas 24 h com o último erro, domínios com falha, taxas em atraso e um cartão por integração
+  (banco, Redis, modelo de linguagem, modelo de design, WhatsApp/Evolution, e-mail, Stripe, armazenamento, domínios Vercel,
+  Clerk, Sentry, MCP): configurada sim/não, dados de configuração (nunca segredos), selo do estado, último sucesso e último
+  erro ("há 5 min", com a mensagem do provedor). Esses dois vêm da memória da instância da API que respondeu (zeram quando
+  ela reinicia). «Testar agora» (modelo de linguagem — uma chamada mínima paga — e Evolution) faz uma verificação ao vivo,
+  no máximo uma por minuto por integração (429 vira "Esta integração foi verificada há pouco."). A visão geral (`/admin`)
+  mostra um aviso com link para a página quando a situação não é "Operacional"; com uma API sem o endpoint (404) o aviso
+  some e a página explica que a API ainda não oferece o diagnóstico. Regras puras em `lib/domain/admin-health.ts`.
+  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período), **Canais de WhatsApp**, **Uso de IA** e **Planos**.
+- **Canais de WhatsApp** (`/admin/channels?status&attention=1&q`; API `GET /v1/admin/channels`, com `X-Total-Count`):
+  todos os números de todas as empresas, os que precisam de atenção primeiro — desconectado, sem agente, agente
+  desativado ou "agente sem responder" (mensagem de cliente das últimas 24 h, em conversa com o agente, sem resposta há
+  mais de 15 min). Mostra empresa (link para o detalhe), loja, integração, situação registrada, agente, última mensagem
+  recebida/enviada e conversas aguardando uma pessoa; filtros por situação, busca e «Só com atenção». A visão geral soma
+  esses canais em "Precisa de atenção" (some se a API ainda não tiver a rota). Nunca mostra número de cliente.
+- **Uso de IA** (`/admin/ai-usage?month=AAAA-MM`; API `GET /v1/admin/ai-usage`): seletor dos últimos 12 meses (horário
+  de Brasília), totais do mês (respostas, gerações de design, **custo estimado**, tarefas com problema) e ranking por
+  empresa com barra de % do limite do plano atual: a partir de 80% "Perto do limite", a partir de 100% "Deveria subir de
+  plano". O custo é uma estimativa da API (R$ 0,02 por resposta + R$ 0,30 por geração), não a fatura dos provedores.
+  Regras puras em `lib/domain/admin-insights.ts`.
+  + reenfileirar), **Reembolsos pendentes**, Domínios, Faturas de taxa (`overdue` = faturada e não paga 14+ dias após o fim do período), **Planos** e **Busca**.
+- **Busca** (`/admin/search?q=`; API `GET /v1/admin/search`): a caixa "Loja, domínio, e-mail ou ID" no cabeçalho de toda
+  página do admin (formulário GET simples, funciona sem JavaScript) responde "quem é o dono da loja `teste`?". Procura, sem
+  diferenciar maiúsculas e por trecho, no nome da empresa e da loja, no slug (atual **ou antigo**), no domínio próprio, nas
+  origens permitidas (uma URL colada, como `https://casadelraro.vercel.app/x`, vale pelo host) e no e-mail/nome dos
+  membros; um ID colado acha a empresa, a loja ou o pedido. Os resultados vêm agrupados (Empresas, Lojas, Domínios e
+  origens, Membros, Pedidos), as correspondências exatas primeiro (selo "Exato"), até 20 por grupo, cada um com a empresa
+  (e a situação dela), a loja, o papel do membro ou a situação do domínio/pedido e o campo que bateu; todos levam ao
+  detalhe da empresa. Menos de 2 caracteres não chama a API ("Digite pelo menos 2 caracteres"). Regras puras em
+  `lib/domain/admin-search.ts`.
+- **Planos** (`/admin/plans`, `/admin/plans/new`, `/admin/plans/[id]`; API `/v1/admin/billing/plans`): lista por
+  `sortOrder` com status (Ativo / Arquivado / Padrão), preço mensal atual, taxa em %, limites, teste e assinantes. O
+  formulário recebe a taxa em percentual («2», «1,5» → `feeBps` = percentual × 100, de 0 a 100%), cada um dos seis limites
+  como número **ou** a caixa «Ilimitado» (`null`; campo vazio sem a caixa é erro, para uma omissão nunca virar
+  "ilimitado") e o preço em reais (`parseReaisToCents`, mínimo R$ 1,00) ou, como opção avançada, um `price_...` já
+  existente no Stripe. A criação manda `Idempotency-Key` (a mesma enquanto os dados não mudam, então repetir após um
+  timeout não cria dois planos). A edição envia todos os campos editáveis (a chave não muda); a taxa nova vale a partir da
+  próxima fatura de renovação. «Novo preço» cria um novo preço no Stripe após confirmação (os assinantes atuais mantêm o
+  deles) e mostra quantos ficaram em preços antigos e, com `portalSync: "manual"`, o aviso para atualizar o portal do
+  cliente no Stripe. Arquivar/reativar com confirmação. O plano **padrão** (empresas sem assinatura paga) é editável, mas
+  sem preço, teste nem arquivamento; `422 billing_not_configured` vira "O Stripe não está configurado: só o plano padrão
+  pode ser editado.". Regras puras em `lib/domain/plans.ts`, formulários em `lib/schemas/admin-plans.ts`.
+- **Plano concedido** (card no detalhe da empresa; API `/v1/admin/tenants/:id/plan-grant` e `.../plan-grant/revoke`): dá
+  à empresa um plano ativo e não padrão **sem Stripe** (cortesia, parceria, testes), com motivo obrigatório (3–500
+  caracteres, auditado) e data de término opcional (vale até 23:59:59 do dia escolhido, horário de Brasília; no máximo 5
+  anos; em branco = até ser revogado). Uma nova concessão substitui a ativa; revogar pede confirmação. Mostra a concessão
+  ativa e o histórico (Ativa / Agendada / Expirada / Revogada). Enquanto ativa, a concessão decide o plano (limites)
+  antes da assinatura e do plano padrão; a assinatura no Stripe não é alterada. A lista de empresas mostra a origem do
+  plano (Concedido / Assinatura / Padrão) e o dono vê em `/settings/billing` "Plano concedido pela plataforma até
+  dd/mm/aaaa" (ou "sem data de término"). Regras puras em `lib/domain/plan-grants.ts`, formulário em
+  `lib/schemas/plan-grants.ts`.
+- **Comunicados** (`/admin/announcements`, `/admin/announcements/new`, `/admin/announcements/[id]`, `.../[id]/edit`; API
+  `/v1/admin/announcements`): avisos por e-mail aos responsáveis pelas lojas (manutenção, novos preços). Lista com
+  situação (Rascunho / Enviando / Enviado / Falhou), público e enviados/falhas. O rascunho tem assunto, mensagem (texto
+  simples: parágrafos, «- » listas, «# » título, **negrito**, links; a API escapa tudo e acrescenta o rodapé) e público:
+  todas as empresas ativas, por plano (`GET /v1/admin/billing/plans`) ou empresas específicas (busca por nome), só
+  proprietários ou proprietários e administradores, suspensas só se marcado. No detalhe: «Pré-visualizar» (o e-mail
+  renderizado num iframe com `sandbox`), «Enviar teste para mim» e «Enviar», com confirmação que diz quantos e-mails e
+  empresas recebem; o envio manda `expectedRecipients` (409 "O público mudou" se mudou). Enviando, a página se atualiza a
+  cada 5 s e mostra progresso, contadores e as falhas de entrega. Regras em `lib/domain/announcements.ts`, formulários em
+  `lib/schemas/admin-announcements.ts`.
 - **Reembolsos pendentes** (`/admin/refunds?status=pending|succeeded|failed`, com `X-Total-Count`): a fila dos reembolsos
   pelo gateway que o Pagar.me nunca confirmou (mais antigos primeiro; ver o link no detalhe da empresa). Cada item traz
   `resolvable` (pendente há mais de 15 min); os que ainda não podem mostram "Resolvível em N min". **Resolver** abre um
@@ -600,20 +679,40 @@ Cabeçalhos definidos em `src/lib/security/headers.ts` (aplicados por `next.conf
 
 | Cabeçalho | Valor / motivo |
 |---|---|
-| `Content-Security-Policy` | `src/lib/security/csp.ts`: `default-src 'self'`; scripts do Next (inline, sem nonce) e do Clerk (`*.clerk.accounts.dev`, `*.clerk.com`, o host da chave publicável, Cloudflare Turnstile); `connect-src` só `self` + Clerk (o navegador **não** chama a API: Server Actions e Server Components chamam); `img-src` aceita `https:` (fotos e logos dos tenants); `frame-src` só Clerk, Turnstile e a vitrine configurada; `frame-ancestors 'none'`; `object-src 'none'`; `form-action 'self'`. Em desenvolvimento libera `unsafe-eval`, `ws:` e `localhost`. |
+| `Content-Security-Policy` | `src/lib/security/csp.ts`: `default-src 'self'`; scripts do Next (inline, sem nonce) e do Clerk (`*.clerk.accounts.dev`, `*.clerk.com`, o host da chave publicável, Cloudflare Turnstile); `connect-src` só `self` + Clerk (+ o armazenamento de imagens e o host do Sentry, quando configurados) (o navegador **não** chama a API: Server Actions e Server Components chamam); `img-src` aceita `https:` (fotos e logos dos tenants); `frame-src` só Clerk, Turnstile e a vitrine configurada; `frame-ancestors 'none'`; `object-src 'none'`; `form-action 'self'`. Em desenvolvimento libera `unsafe-eval`, `ws:` e `localhost`. |
 | `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` |
 | `X-Content-Type-Options` / `X-Frame-Options` | `nosniff` / `DENY` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | câmera, microfone, geolocalização, pagamento, USB e *topics* desativados |
 | `Cross-Origin-Opener-Policy` | `same-origin-allow-popups` (mantém o login social do Clerk em popup) |
 
-A CSP é montada **em tempo de build** com `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` e `NEXT_PUBLIC_STOREFRONT_*`: ao mudar
+A CSP é montada **em tempo de build** com `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `NEXT_PUBLIC_STOREFRONT_*` e, se existir,
+`NEXT_PUBLIC_SENTRY_DSN` (só o host de ingestão do DSN entra no `connect-src`, nunca a chave): ao mudar
 essas variáveis é preciso gerar o build de novo. Limitação: `script-src` mantém `'unsafe-inline'` (scripts de
 inicialização do Next sem nonce). Também: `robots: noindex`; nenhum `dangerouslySetInnerHTML`; nenhuma variável secreta
 usa o prefixo `NEXT_PUBLIC_`; o token de sessão só existe no servidor; a chave secreta do Pagar.me é somente-escrita e a
 senha do webhook é mostrada uma única vez, logo após salvar, e não é guardada. Para reportar vulnerabilidades, veja
 `SECURITY.md`.
 
+### Monitoramento de erros (Sentry)
+
+`@sentry/nextjs` (organização `ponteguai`, projeto `dashboard`), com a mesma ideia da API (DSN, ambiente e
+`SENTRY_TRACES_SAMPLE_RATE`; aqui o DSN e o ambiente são os `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, um
+valor só para servidor, *edge* e navegador; *release* = `version` do `package.json`, a mesma nos dois lados). **Sem DSN tudo é *no-op*** (desenvolvimento, testes, CI): o SDK nem é inicializado.
+
+- **Onde**: `src/instrumentation.ts` (`register` + `onRequestError`), `src/sentry.server.config.ts`,
+  `src/sentry.edge.config.ts`, `src/instrumentation-client.ts` (navegador) e `withSentryConfig` em `next.config.ts`
+  (silencioso, sem telemetria, **sem `tunnelRoute`**, *source maps* só se houver `SENTRY_AUTH_TOKEN`; o build funciona sem ele).
+  As fronteiras de erro (`error.tsx`, `(dashboard)/error.tsx`, `admin/error.tsx` e `global-error.tsx`) chamam `Sentry.captureException`.
+- **Privacidade (LGPD)**: `sendDefaultPii: false`, sem *session replay*, sem desempenho no navegador. `beforeSend` /
+  `beforeSendTransaction` (`src/lib/observability/sentry.ts`, com testes) removem *cookies*, `Authorization` e demais
+  cabeçalhos (ficam `user-agent`, `content-type`, `x-request-id`), corpos de requisição, *query strings*, variáveis locais,
+  *breadcrumbs* de console e de cliques, e mascaram tokens, e-mail, CPF/CNPJ, CEP e telefone nos textos. Do usuário só vão o
+  id do Clerk e, como *tag* `tenantId`, o id da empresa (definidos em `src/lib/api/client.ts`, onde já estão à mão). Se o
+  *scrubbing* falhar, o evento é descartado.
+- **O que não é reportado**: erros de fluxo do Next (`redirect`, `notFound`, `forbidden`...), requisições abortadas e
+  `ApiError` com status 4xx (erro de uso, já mostrado à pessoa). Falhas de rede/timeout da API (status 0) e 5xx são reportadas.
+- **CSP**: o host de ingestão derivado de `NEXT_PUBLIC_SENTRY_DSN` entra no `connect-src` (veja "Segurança").
 ## Qualidade, CI e entrega
 
 ### Testes end-to-end (Playwright)
@@ -653,9 +752,9 @@ o valor medido menos ~5 pontos (medido: instruções 90,2 %, ramos 91,1 %, funç
   **docker**: constrói a imagem (sem *push*) e confere `GET /api/health` no contêiner. Job **e2e**: faz checkout deste repositório e de
   `ponteguai-api` lado a lado (secret `REPOS_TOKEN`, leitura no repositório da API), confere tipos e lint de `e2e/` e, se os secrets do Clerk
   existirem, sobe o backend e roda o Playwright (veja *Testes end-to-end*).
-- `workflows/codeql.yml`: análise estática do CodeQL (push, PR e semanal).
+- `workflows/codeql.yml`: análise estática do CodeQL (somente push e PR para `dev`); o resultado vai para o resumo do job e para o artefato `codeql-results`, porque enviar à aba Security exige o GitHub Code Security em repositório privado.
 - `dependabot.yml`: npm (semanal, atualizações *minor/patch* agrupadas; majors de Next/React só manualmente), GitHub Actions e Docker.
-- `pull_request_template.md`: checklist de PR. `CHANGELOG.md` (Keep a Changelog) e `SECURITY.md` ficam na raiz.
+- `CHANGELOG.md` (Keep a Changelog) e `SECURITY.md` ficam na raiz.
 - Se o `pnpm install` local ou o `pnpm/action-setup` precisarem resolver o próprio pnpm (campo `packageManager`) e a sua
   configuração global apontar para um registry privado sem acesso, aponte a configuração de usuário do npm para o `.npmrc`
   do projeto só nesse comando: `$env:NPM_CONFIG_USERCONFIG="$PWD\.npmrc"`.
@@ -681,6 +780,9 @@ funcionando como alternativa.
    | `NEXT_PUBLIC_STOREFRONT_URL` | build | URL da vitrine na plataforma (ex.: `https://ponteguai.com.br`) |
    | `NEXT_PUBLIC_STOREFRONT_ORDER_PATH` | build (opcional) | `/pedido/{token}` |
    | `NEXT_PUBLIC_STORAGE_ORIGIN` | build (opcional) | `https://<ref>.supabase.co` (origem do envio de imagens; entra na CSP) |
+   | `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | build (opcional) | DSN do projeto `dashboard` e nome do ambiente (ex.: `production`); valem para servidor, *edge* e navegador, e o host do DSN entra na CSP. Mudar exige novo deploy |
+   | `SENTRY_TRACES_SAMPLE_RATE` | execução (opcional) | `0` (sem *tracing*) |
+   | `SENTRY_AUTH_TOKEN` | build (opcional) | token de *source maps* (escopos `project:releases` e `org:read`); marque como *Sensitive* e só no ambiente de build |
    | `NEXT_PUBLIC_CLERK_SIGN_IN_URL` e demais `NEXT_PUBLIC_CLERK_*` | build (opcional) | só se mudar os padrões do `.env.example` |
    | `API_URL` | execução (servidor) | URL pública da API na VPS (`https://api.ponteguai.com.br`) |
    | `CLERK_SECRET_KEY` | execução (servidor) | `sk_live_...` (marque como *Sensitive*) |
@@ -727,7 +829,10 @@ docker run -d -p 3000:3000 `
 
 - **`NEXT_PUBLIC_*` são argumentos de *build*** (`--build-arg`, a mesma lista da tabela da Vercel acima); mudar um exige
   reconstruir a imagem. **`API_URL` e `CLERK_SECRET_KEY` são de execução** (`docker run -e`) e nunca entram na imagem (o
-  build usa uma chave *dummy* só para inicializar o Next).
+  build usa uma chave *dummy* só para inicializar o Next). Sentry: `--build-arg NEXT_PUBLIC_SENTRY_DSN=...` (e
+  `NEXT_PUBLIC_SENTRY_ENVIRONMENT`) no build, que vale para servidor e navegador; o `SENTRY_AUTH_TOKEN` (opcional, *source
+  maps*) vai como segredo do BuildKit, que não entra em nenhuma camada:
+  `docker build --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN ...`.
 - Imagem multi-stage (`deps` → `build` → `runner`) com `output: 'standalone'`, `NODE_ENV=production`, usuário não-root
   (`nextjs`, uid 1001), porta 3000 e `HEALTHCHECK` em `GET /api/health` (responde `{"status":"ok"}` sem autenticação e sem
   chamar a API nem o Clerk).

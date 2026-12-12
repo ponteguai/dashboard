@@ -10,9 +10,14 @@ const ITEMS = [
   { href: "/admin/tenants", label: "Empresas" },
   { href: "/admin/audit", label: "Auditoria" },
   { href: "/admin/ai-jobs", label: "Tarefas de IA" },
+  { href: "/admin/channels", label: "Canais de WhatsApp" },
+  { href: "/admin/ai-usage", label: "Uso de IA" },
   { href: "/admin/refunds", label: "Reembolsos pendentes" },
   { href: "/admin/domains", label: "Domínios" },
   { href: "/admin/billing", label: "Taxas de cobrança" },
+  { href: "/admin/plans", label: "Planos" },
+  { href: "/admin/announcements", label: "Comunicados" },
+  { href: "/admin/health", label: "Saúde da plataforma" },
 ] as const;
 
 /** Section tabs of the back-office (`/admin` is exact, the others match their sub-routes). */

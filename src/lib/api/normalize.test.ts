@@ -171,10 +171,39 @@ describe("API modules and the test mode fields", () => {
     fetchMock.mockResolvedValueOnce(json(overview));
     expect((await admin.overview()).orders.testLast7d).toBe(0);
 
-    const detail = { tenant: { id: "t" }, stores: [{ id: "s", name: "L", slug: "l", status: "active", createdAt: "x", paymentsMode: "test", testOrders: 4, domains: [] }, { id: "s2", name: "M", slug: "m", status: "active", createdAt: "x", domains: [] }], testOrders: 4 };
+    const detail = { tenant: { id: "t" }, plan: { key: "free", name: "Free" }, subscription: null, stores: [{ id: "s", name: "L", slug: "l", status: "active", createdAt: "x", paymentsMode: "test", testOrders: 4, domains: [] }, { id: "s2", name: "M", slug: "m", status: "active", createdAt: "x", domains: [] }], testOrders: 4 };
     fetchMock.mockResolvedValueOnce(json(detail));
     const normalized = await admin.tenant("t");
     expect(normalized.testOrders).toBe(4);
     expect(normalized.stores.map((store) => [store.paymentsMode, store.testOrders])).toEqual([["test", 4], ["none", 0]]);
+  });
+
+  it("the tenant detail reads the plan source and grant, inferring them on an API before plan grants", async () => {
+    const base = { tenant: { id: "t" }, stores: [], testOrders: 0 };
+    fetchMock.mockResolvedValueOnce(json({ ...base, plan: { key: "pro", name: "Pro" }, subscription: { status: "active", planKey: "pro", currentPeriodEnd: null, cancelAtPeriodEnd: false } }));
+    expect(await admin.tenant("t")).toMatchObject({ plan: { key: "pro", source: "subscription" }, planGrant: null });
+    fetchMock.mockResolvedValueOnce(json({ ...base, plan: { key: "free", name: "Free" }, subscription: null }));
+    expect((await admin.tenant("t")).plan.source).toBe("default");
+
+    const planGrant = { id: "g1", planKey: "pro", planName: "Pro", reason: "Parceria", grantedBy: "user_1", startsAt: "x", expiresAt: null, createdAt: "x" };
+    fetchMock.mockResolvedValueOnce(json({ ...base, plan: { key: "pro", name: "Pro", source: "grant" }, planGrant, subscription: null }));
+    expect(await admin.tenant("t")).toMatchObject({ plan: { source: "grant" }, planGrant });
+    fetchMock.mockResolvedValueOnce(json({ ...base, plan: { key: "pro", name: "Pro", source: "gift" }, subscription: null }));
+    await expect(admin.tenant("t")).rejects.toMatchObject({ code: "invalid_response" });
+  });
+
+  it("plan grants: read, grant (expiry optional) and revoke through /admin/tenants/:id/plan-grant", async () => {
+    fetchMock.mockResolvedValueOnce(json({ active: null, history: [] }));
+    expect(await admin.planGrants("t1")).toEqual({ active: null, history: [] });
+    expect(urlOf().pathname).toBe("/v1/admin/tenants/t1/plan-grant");
+
+    fetchMock.mockResolvedValueOnce(json({ id: "g1" }, 201));
+    await admin.grantPlan("t1", { planKey: "pro", reason: "Parceria", expiresAt: "2026-12-31T23:59:59-03:00" });
+    const [, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect([urlOf(1).pathname, init.method, JSON.parse(String(init.body))]).toEqual(["/v1/admin/tenants/t1/plan-grant", "POST", { planKey: "pro", reason: "Parceria", expiresAt: "2026-12-31T23:59:59-03:00" }]);
+
+    fetchMock.mockResolvedValueOnce(json({ id: "g1" }));
+    await admin.revokePlanGrant("t1");
+    expect([urlOf(2).pathname, (fetchMock.mock.calls[2] as [string, RequestInit])[1].method]).toEqual(["/v1/admin/tenants/t1/plan-grant/revoke", "POST"]);
   });
 });

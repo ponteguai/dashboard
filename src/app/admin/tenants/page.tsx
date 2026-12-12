@@ -14,6 +14,7 @@ import { admin } from "@/lib/api/admin";
 import type { AdminTenantRow } from "@/lib/api/types";
 import { pickFilter, planKeyFilter, searchText, tenantStatusMeta, TENANT_STATUS_FILTERS } from "@/lib/domain/admin";
 import { buildPageInfo, pageRequest, type SearchParams } from "@/lib/domain/pagination";
+import { grantUntilText, planSourceMeta } from "@/lib/domain/plan-grants";
 import { statusMeta } from "@/lib/domain/status";
 import { formatDate, formatDateTime } from "@/lib/format/date";
 
@@ -50,7 +51,20 @@ export default async function AdminTenantsPage({ searchParams }: { searchParams:
         return <Badge tone={meta.tone}>{meta.label}</Badge>;
       },
     },
-    { key: "plan", header: "Plano", cell: (tenant) => tenant.planName },
+    {
+      key: "plan",
+      header: "Plano",
+      cell: (tenant) => {
+        const source = tenant.planSource ? planSourceMeta(tenant.planSource) : null;
+        return (
+          <span className="flex flex-wrap items-center gap-1.5">
+            {tenant.planName}
+            {source ? <Badge tone={source.tone}>{source.label}</Badge> : null}
+            {tenant.planSource === "grant" ? <span className="text-xs text-muted-foreground">{grantUntilText(tenant.grantExpiresAt)}</span> : null}
+          </span>
+        );
+      },
+    },
     {
       key: "subscription",
       header: "Assinatura",

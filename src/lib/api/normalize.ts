@@ -6,6 +6,7 @@ import type {
   CredentialStatus,
   DashboardSummary,
   PaymentsMode,
+  PlanSource,
   Product,
   SaveCredentialsResult,
   Store,
@@ -81,6 +82,9 @@ export const normalizeAdminOverview = (overview: AdminOverview): AdminOverview =
 
 export const normalizeAdminTenant = (detail: AdminTenantDetail): AdminTenantDetail => ({
   ...detail,
+  // An API before plan grants: the plan is the subscription's when it matches, else the default plan
+  plan: { ...detail.plan, source: planSourceOf(detail.plan.source, detail.subscription?.planKey === detail.plan.key ? "subscription" : "default") },
+  planGrant: detail.planGrant ?? null,
   testOrders: countOf(detail.testOrders, "testOrders"),
   stores: detail.stores.map((store) => ({
     ...store,
@@ -88,3 +92,10 @@ export const normalizeAdminTenant = (detail: AdminTenantDetail): AdminTenantDeta
     testOrders: countOf(store.testOrders, "stores.testOrders"),
   })),
 });
+
+/** Plan source (added with plan grants): absent means the API predates grants, so `fallback`. */
+export function planSourceOf(value: unknown, fallback: PlanSource): PlanSource {
+  if (value === undefined) return fallback;
+  if (value === "grant" || value === "subscription" || value === "default") return value;
+  return invalid("planSource");
+}

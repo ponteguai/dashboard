@@ -117,11 +117,12 @@ jobs:
           path: ponteguai-dashboard
           persist-credentials: false
 
-      # REPOS_TOKEN: a token with read access to ponteguai-api (the default token only reaches this repository)
+      # The repository is `api` on GitHub; it is checked out into `ponteguai-api` because the e2e imports ../ponteguai-api/e2e
+      # REPOS_TOKEN: a token with read access to that repository (the default token only reaches this repository)
       - name: Check out the API (stack and shared harness)
         uses: actions/checkout@v4
         with:
-          repository: ${{ github.repository_owner }}/ponteguai-api
+          repository: ${{ github.repository_owner }}/api
           token: ${{ secrets.REPOS_TOKEN }}
           path: ponteguai-api
           persist-credentials: false
@@ -209,6 +210,10 @@ jobs:
       - name: Smoke test the container (health endpoint)
         run: |
           docker run -d --name dashboard -p 3000:3000 -e CLERK_SECRET_KEY=sk_test_dummy ponteguai-dashboard:ci
-          curl --fail --silent --show-error --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:3000/api/health
+          # The published port accepts connections before Next.js listens (a reset, curl exit 56, which --retry-connrefused alone does not retry)
+          if ! curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors --retry-connrefused http://127.0.0.1:3000/api/health; then
+            docker logs dashboard
+            exit 1
+          fi
           docker logs dashboard
           docker rm -f dashboard
