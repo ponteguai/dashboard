@@ -603,9 +603,9 @@ A aba **Configurações** da loja tem dois interruptores: "Avisar o comprador po
 padrão ativo no `GET`/`PATCH /v1/stores/:id`. São `<input type="checkbox" role="switch">`
 (`components/ui/switch.tsx`): marcado envia `on`; como o formulário sempre o inclui, "ausente" significa desligado.
 
-### Domínios próprios (aba Domínios)
+### Domínios próprios (seção "Domínio próprio" da aba Aparência)
 
-Aba **Domínios** em `/stores/[id]?tab=domains` (escrita exige `stores:manage`). Os domínios dos tenants ficam no projeto da
+Seção **Domínio próprio** da aba **Aparência**, em `/stores/[id]?tab=appearance` (`<details>`, fechada enquanto a loja não tem domínio; a seção não existe numa loja com front externo; escrita exige `stores:manage`). Não há mais aba Domínios. Os domínios dos tenants ficam no projeto da
 **vitrine** na Vercel; a API os adiciona, verifica e remove pela API de domínios da Vercel (o painel só conversa com a
 API). Contrato da resposta (lista, `POST /v1/stores/:id/domains` → 201 e `.../verify`; veja o README da API, "Custom domains
 (Vercel)"): `{ id, tenantId, storeId, hostname, status: pending|active|failed, statusReason, provider: vercel|development,
@@ -632,7 +632,7 @@ providerId, dnsInstructions: [{ type: CNAME|A|TXT, host, value, purpose }], veri
   **409** domínio já cadastrado (no campo); 502 sem vazar detalhes do provedor; conta suspensa como nas demais telas.
 - **Domínios existentes**: a migração `0023` os devolveu a `pending` e o DNS **muda** (novo alvo): avise os tenants antes do
   *deploy* e peça para clicarem em Verificar e atualizarem o DNS.
-- O endereço público da loja (`<URL da vitrine>/<slug>`, ou o domínio próprio quando ativo) continua sendo mostrado na aba.
+- O endereço público da loja (`<URL da vitrine>/<slug>`, ou o domínio próprio quando ativo) continua sendo mostrado na seção.
 
 ### Aparência da loja
 
@@ -645,8 +645,9 @@ Aba **Aparência** em `/stores/[id]?tab=appearance` (escrita exige `stores:manag
   que o dono cola em uma ferramenta de IA (ChatGPT, Claude, Lovable, Cursor, v0...) para ela se conectar ao servidor MCP público
   da Ponteguai (`<STORE_MCP_URL>/stores/<slug>/mcp`), ler o catálogo real e gerar um site que usa a API. O botão **Copiar prompt**
   copia o texto (se a área de transferência não estiver disponível, o texto é selecionado para copiar à mão). O dono publica o
-  site onde quiser e cadastra o endereço em "Origens permitidas" (aba Configurações); com um front externo cadastrado a
-  plataforma deixa de exibir a loja e ela não pode ter domínio próprio, e o card avisa que o design manual não é visto pelos compradores.
+  site onde quiser e cadastra o endereço no card "Integração com front externo" (mesma aba, `components/stores/external-frontend-form.tsx`,
+  action `updateExternalFrontendAction`: "Endereço da loja (front externo)" + até 3 "Também permitidas"); com um front externo cadastrado a
+  plataforma deixa de exibir a loja e ela não pode ter domínio próprio (salvar o endereço numa loja com domínios pede confirmação e os remove, `removeDomains=1`), e a aba mostra só o card do prompt e o card do front externo.
 - **Editor manual**: paleta (cor + hex validado, com o mesmo aviso de contraste que a API corrige automaticamente), fontes,
   raio, densidade, layout, textos do destaque, seções (ligar/desligar e mover), "sobre" e até 4 vantagens; a prévia é
   reemitida com debounce de ~800 ms e os erros da API (`theme.hero.headline: …`) viram erros por campo.

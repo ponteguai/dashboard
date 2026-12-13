@@ -86,7 +86,7 @@ describe("entityHref", () => {
     expect(entityHref(log("shipment", U2, { changes: { orderId: { before: U1, after: U1 } } }))).toBe(`/orders/${U1}`);
     expect(entityHref(log("product", U1))).toBe(`/products/${U1}`);
     expect(entityHref(log("store", U1))).toBe(`/stores/${U1}`);
-    expect(entityHref(log("domain", U2, { storeId: U1 }))).toBe(`/stores/${U1}?tab=domains`);
+    expect(entityHref(log("domain", U2, { storeId: U1 }))).toBe(`/stores/${U1}?tab=appearance`);
     expect(entityHref(log("member", U1))).toBe("/team");
     expect(entityHref(log("subscription", null))).toBe("/settings/billing");
   });

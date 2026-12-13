@@ -166,7 +166,7 @@ export function entityHref(log: Pick<AuditLog, "entityType" | "entityId" | "stor
     case "store_product":
       return isUuid(log.storeId) ? `/stores/${log.storeId}?tab=products` : null;
     case "domain":
-      return isUuid(log.storeId) ? `/stores/${log.storeId}?tab=domains` : null;
+      return isUuid(log.storeId) ? `/stores/${log.storeId}?tab=appearance` : null;
     case "gateway_credentials":
       return isUuid(log.storeId) ? `/stores/${log.storeId}?tab=payments` : null;
     case "agent":

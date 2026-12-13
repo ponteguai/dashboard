@@ -1,12 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { updateStoreAction } from "@/app/(dashboard)/stores/actions";
 import { FormError } from "@/components/forms/form-error";
 import { useClientValidation, validateWith } from "@/components/forms/use-client-validation";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { ConfirmDialog } from "@/components/ui/dialog";
 import { FormField, fieldAria } from "@/components/ui/form-field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -18,7 +17,6 @@ import type { UploadsConfig } from "@/lib/domain/uploads";
 import { updateStoreSchema } from "@/lib/schemas/stores";
 import { ColorField } from "./color-field";
 import { LogoField } from "./logo-field";
-import { OriginsEditor } from "./origins-editor";
 import { SlugField } from "./slug-field";
 
 const validate = validateWith(updateStoreSchema);
@@ -28,54 +26,22 @@ interface StoreSettingsFormProps {
   readOnly: boolean;
   uploads: UploadsConfig;
   phoneSuggestions?: PhoneSuggestion[];
-  /** Hostnames of the store's custom domains: they are removed when the store gets an external frontend (a main address). */
-  domains?: string[];
   /** False when the store has no connected WhatsApp channel: the WhatsApp notifications would not be sent. */
   hasConnectedChannel?: boolean;
 }
 
-/** Whether the submitted store address (the external frontend) is filled. */
-function hasExternalFrontend(formData: FormData): boolean {
-  return String(formData.get("externalFrontendUrl") ?? "").trim() !== "";
-}
-
-export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions = [], domains = [], hasConnectedChannel = true }: StoreSettingsFormProps) {
+export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions = [], hasConnectedChannel = true }: StoreSettingsFormProps) {
   const action = useFormAction(updateStoreAction, { successMessage: "Configurações salvas." });
   const form = useClientValidation(action, validate);
   const [logoUploading, setLogoUploading] = useState(false);
   const [contactPhone, setContactPhone] = useState(store.contactPhone ?? "");
-  const [confirmingDomains, setConfirmingDomains] = useState(false);
-  const formElement = useRef<HTMLFormElement | null>(null);
-  const removeDomains = useRef<HTMLInputElement>(null);
   const error = form.fieldError;
   const digits = (value: string) => value.replace(/\D/g, "");
   const offered = phoneSuggestions.filter((suggestion) => digits(suggestion.phone) !== digits(contactPhone));
 
-  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-    const confirmed = removeDomains.current?.value === "1";
-    const data = new FormData(event.currentTarget);
-    // A store with an external frontend cannot keep custom domains: ask before the save removes them
-    if (!confirmed && domains.length > 0 && hasExternalFrontend(data) && validate(data) === null) {
-      event.preventDefault();
-      formElement.current = event.currentTarget;
-      setConfirmingDomains(true);
-      return;
-    }
-    form.onSubmit(event);
-    // The form data was read above: the flag must not stick to the next save
-    if (removeDomains.current) removeDomains.current.value = "";
-  }
-
-  function confirmRemoval() {
-    setConfirmingDomains(false);
-    if (removeDomains.current) removeDomains.current.value = "1";
-    formElement.current?.requestSubmit();
-  }
-
   return (
-    <form onSubmit={onSubmit} onChange={form.onChange} noValidate className="space-y-6">
+    <form onSubmit={form.onSubmit} onChange={form.onChange} noValidate className="space-y-6">
       <input type="hidden" name="storeId" value={store.id} />
-      <input type="hidden" name="removeDomains" ref={removeDomains} defaultValue="" />
       <fieldset disabled={readOnly || action.pending} className="min-w-0 space-y-6">
         <Card>
           <CardHeader>
@@ -215,15 +181,6 @@ export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions =
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Integração com front externo</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <OriginsEditor defaultMain={store.externalFrontendUrl} defaultExtras={store.allowedOrigins} mainError={error("externalFrontendUrl")} extrasError={error("allowedOrigins")} />
-          </CardContent>
-        </Card>
-
         <FormError state={form.state} />
         {!readOnly ? (
           <div className="flex justify-end">
@@ -234,26 +191,6 @@ export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions =
         ) : null}
       </fieldset>
       {readOnly ? <CardFooter className="justify-start text-sm text-muted-foreground">Somente administradores podem alterar as configurações da loja.</CardFooter> : null}
-      <ConfirmDialog
-        open={confirmingDomains}
-        onOpenChange={setConfirmingDomains}
-        title="Remover os domínios personalizados?"
-        description={
-          <>
-            Ao cadastrar um front externo, a Ponteguai deixa de exibir a loja no próprio site e ela não pode ter domínio personalizado. Os domínios abaixo serão <strong>removidos</strong> e deixam de responder; os registros DNS no seu provedor não são alterados.
-            <ul className="mt-2 list-disc space-y-0.5 pl-5 font-medium">
-              {domains.map((hostname) => (
-                <li key={hostname} className="break-all">
-                  {hostname}
-                </li>
-              ))}
-            </ul>
-          </>
-        }
-        confirmLabel="Remover domínios e salvar"
-        destructive
-        onConfirm={confirmRemoval}
-      />
     </form>
   );
 }

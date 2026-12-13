@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validateWith } from "@/components/forms/use-client-validation";
-import { addDomainSchema, createStoreSchema, paymentCredentialsSchema, updateStoreSchema } from "@/lib/schemas/stores";
+import { addDomainSchema, createStoreSchema, externalFrontendSchema, paymentCredentialsSchema, updateStoreSchema } from "@/lib/schemas/stores";
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -30,14 +30,19 @@ describe("client-side validation of the store forms (same schemas as the Server 
     expect(validate(form({ secretKey: "sk_test_0123456789abcdef" }))).toBeNull();
   });
 
-  it("checks color, e-mail, logo URL, the main address and the extra origins of the settings form", () => {
+  it("checks color, e-mail and logo URL of the settings form", () => {
     const base = { name: "Loja", slug: "loja", status: "active" };
     const validate = validateWith(updateStoreSchema);
-    const failure = validate(
-      form({ ...base, primaryColor: "vermelho", contactEmail: "sem-arroba", logoUrl: "http://x.com/a.png", externalFrontendUrl: "https://ok.com/caminho", allowedOrigins: JSON.stringify(["https://ok.com", "https://ok.com/caminho"]) }),
-    );
-    expect(Object.keys(failure?.fieldErrors ?? {}).sort()).toEqual(["allowedOrigins", "contactEmail", "externalFrontendUrl", "logoUrl", "primaryColor"]);
-    expect(validate(form({ ...base, primaryColor: "#0F766E", externalFrontendUrl: "https://loja.vercel.app", allowedOrigins: JSON.stringify(["https://teste.vercel.app"]) }))).toBeNull();
-    expect(validate(form({ ...base, allowedOrigins: JSON.stringify(["https://teste.vercel.app"]) }))?.fieldErrors?.allowedOrigins).toMatch(/endereço da loja/);
+    const failure = validate(form({ ...base, primaryColor: "vermelho", contactEmail: "sem-arroba", logoUrl: "http://x.com/a.png" }));
+    expect(Object.keys(failure?.fieldErrors ?? {}).sort()).toEqual(["contactEmail", "logoUrl", "primaryColor"]);
+    expect(validate(form({ ...base, primaryColor: "#0F766E" }))).toBeNull();
+  });
+
+  it("checks the main address and the extra origins of the external frontend form", () => {
+    const validate = validateWith(externalFrontendSchema);
+    const failure = validate(form({ externalFrontendUrl: "https://ok.com/caminho", allowedOrigins: JSON.stringify(["https://ok.com", "https://ok.com/caminho"]) }));
+    expect(Object.keys(failure?.fieldErrors ?? {}).sort()).toEqual(["allowedOrigins", "externalFrontendUrl"]);
+    expect(validate(form({ externalFrontendUrl: "https://loja.vercel.app", allowedOrigins: JSON.stringify(["https://teste.vercel.app"]) }))).toBeNull();
+    expect(validate(form({ externalFrontendUrl: "", allowedOrigins: JSON.stringify(["https://teste.vercel.app"]) }))?.fieldErrors?.allowedOrigins).toMatch(/endereço da loja/);
   });
 });

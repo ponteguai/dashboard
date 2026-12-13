@@ -79,25 +79,26 @@ const allowedOrigins = jsonField(
   "Origens permitidas",
 );
 
-export const updateStoreSchema = z
-  .object({
-    name: requiredText("Nome", 120, 2),
-    slug,
-    status: z.enum(["active", "suspended"], { error: "Status inválido." }),
-    description: clearableText("Descrição", 500),
-    logoUrl,
-    primaryColor,
-    contactEmail: clearablePattern("E-mail de contato", EMAIL_RE, "E-mail de contato: informe um endereço válido.", 200),
-    contactPhone: clearablePattern("Telefone de contato", /^\+?[0-9 ()-]{8,30}$/, "Telefone de contato: use de 8 a 30 dígitos, com + e separadores opcionais.", 30),
-    externalFrontendUrl,
-    allowedOrigins,
-    // Absent means unchecked: the settings form always carries the switch
-    notifyBuyersOnShipment: checkbox,
-    notifyBuyersOnRefund: checkbox,
-    notifyBuyersWhatsappOnOrder: checkbox,
-    notifyBuyersWhatsappOnShipment: checkbox,
-    notifyBuyersWhatsappOnRefund: checkbox,
-  })
+export const updateStoreSchema = z.object({
+  name: requiredText("Nome", 120, 2),
+  slug,
+  status: z.enum(["active", "suspended"], { error: "Status inválido." }),
+  description: clearableText("Descrição", 500),
+  logoUrl,
+  primaryColor,
+  contactEmail: clearablePattern("E-mail de contato", EMAIL_RE, "E-mail de contato: informe um endereço válido.", 200),
+  contactPhone: clearablePattern("Telefone de contato", /^\+?[0-9 ()-]{8,30}$/, "Telefone de contato: use de 8 a 30 dígitos, com + e separadores opcionais.", 30),
+  // Absent means unchecked: the settings form always carries the switch
+  notifyBuyersOnShipment: checkbox,
+  notifyBuyersOnRefund: checkbox,
+  notifyBuyersWhatsappOnOrder: checkbox,
+  notifyBuyersWhatsappOnShipment: checkbox,
+  notifyBuyersWhatsappOnRefund: checkbox,
+});
+
+/** The store's own frontend (Aparência tab): its main address and the origins that are also allowed to call the API. */
+export const externalFrontendSchema = z
+  .object({ externalFrontendUrl, allowedOrigins })
   .transform((value, ctx) => {
     // The main address is not repeated among the "also allowed" ones, which need it and are limited
     const extras = value.allowedOrigins.filter((origin) => origin !== value.externalFrontendUrl);

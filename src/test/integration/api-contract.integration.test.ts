@@ -53,6 +53,7 @@ import {
   removeDomainAction,
   savePaymentCredentialsAction,
   updateStoreAction,
+  updateExternalFrontendAction,
   verifyDomainAction,
 } from "@/app/(dashboard)/stores/actions";
 import { createTenantAction } from "@/app/onboarding/actions";
@@ -382,8 +383,6 @@ describe.skipIf(!enabled)("API contract (live)", () => {
           primaryColor: "#1A2B3C",
           contactEmail: `Contato-${suffix}@Exemplo.com.br`,
           contactPhone: "+55 11 91234-5678",
-          externalFrontendUrl: "https://Minha-Loja.vercel.app/",
-          allowedOrigins: JSON.stringify(["https://Minha-Loja.vercel.app/", "https://teste.minha-loja.vercel.app", "https://teste.minha-loja.vercel.app"]),
           notifyBuyersOnShipment: "on",
           notifyBuyersOnRefund: "on",
         }),
@@ -399,17 +398,33 @@ describe.skipIf(!enabled)("API contract (live)", () => {
       primaryColor: "#1a2b3c",
       contactEmail: `contato-${suffix}@exemplo.com.br`,
       contactPhone: "+55 11 91234-5678",
-      externalFrontendUrl: "https://minha-loja.vercel.app",
-      allowedOrigins: ["https://teste.minha-loja.vercel.app"],
+      externalFrontendUrl: null,
+      allowedOrigins: [],
     });
     const listed = parseList<Store>(storeSchema, await stores.list(tenantId()));
     expect(listed.find((store) => store.id === s.store.id)).toEqual(fetched);
     s.store = fetched;
     s.storeSlug = fetched.slug;
 
+    // The external frontend has its own form: a main address and the "also allowed" origins (own action; settings saves never touch them)
+    expectOk(
+      await updateExternalFrontendAction(
+        null,
+        fd({
+          storeId: s.store.id,
+          externalFrontendUrl: "https://Minha-Loja.vercel.app/",
+          allowedOrigins: JSON.stringify(["https://Minha-Loja.vercel.app/", "https://teste.minha-loja.vercel.app", "https://teste.minha-loja.vercel.app"]),
+        }),
+      ),
+    );
+    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ externalFrontendUrl: "https://minha-loja.vercel.app", allowedOrigins: ["https://teste.minha-loja.vercel.app"] });
+    expectOk(await updateStoreAction(null, fd({ storeId: s.store.id, name: s.store.name, slug: newSlug, status: "active", description: "x", logoUrl: "", primaryColor: "", contactEmail: "", contactPhone: "", notifyBuyersOnShipment: "on", notifyBuyersOnRefund: "on" })));
+    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ externalFrontendUrl: "https://minha-loja.vercel.app", allowedOrigins: ["https://teste.minha-loja.vercel.app"] });
+    expectOk(await updateExternalFrontendAction(null, fd({ storeId: s.store.id, externalFrontendUrl: "", allowedOrigins: "[]" })));
+
     // Clearing optional fields (blank -> null) and the PATCH-with-nothing-to-change rule
-    expectOk(await updateStoreAction(null, fd({ storeId: s.store.id, name: s.store.name, slug: newSlug, status: "active", description: "", logoUrl: "", primaryColor: "", contactEmail: "",     contactPhone: "", allowedOrigins: "[]", notifyBuyersOnShipment: "on", notifyBuyersOnRefund: "on" })));
-        expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ description: null, logoUrl: null, primaryColor: null, contactEmail: null, contactPhone: null, externalFrontendUrl: null, allowedOrigins: [], notifyBuyersOnShipment: true, notifyBuyersOnRefund: true });
+    expectOk(await updateStoreAction(null, fd({ storeId: s.store.id, name: s.store.name, slug: newSlug, status: "active", description: "", logoUrl: "", primaryColor: "", contactEmail: "", contactPhone: "", notifyBuyersOnShipment: "on", notifyBuyersOnRefund: "on" })));
+    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ description: null, logoUrl: null, primaryColor: null, contactEmail: null, contactPhone: null, externalFrontendUrl: null, allowedOrigins: [], notifyBuyersOnShipment: true, notifyBuyersOnRefund: true });
   });
 
   it("notifyBuyersOnShipment: defaults to true, the settings switch turns it off and on (PATCH round trip)", async () => {

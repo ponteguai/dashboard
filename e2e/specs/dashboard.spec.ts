@@ -329,7 +329,9 @@ test.describe('dashboard', () => {
     const hostname = `loja-${suffix}.e2e-lojas.com.br`;
     await page.goto('/stores');
     await page.getByRole('link', { name: store.name }).click();
-    await page.getByRole('navigation', { name: 'Seções da loja' }).getByRole('link', { name: 'Domínios' }).click();
+    await page.getByRole('navigation', { name: 'Seções da loja' }).getByRole('link', { name: 'Aparência' }).click();
+    // The custom domain section starts collapsed while the store has no domain
+    await page.getByText('Domínio próprio', { exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Domínios personalizados' })).toBeVisible();
 
     await page.getByLabel('Domínio', { exact: true }).fill(hostname);

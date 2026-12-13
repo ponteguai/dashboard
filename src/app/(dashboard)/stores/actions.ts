@@ -11,7 +11,7 @@ import type { SaveCredentialsResult } from "@/lib/api/types";
 import { verifyOutcomeMessage } from "@/lib/domain/custom-domains";
 import { describeModeChange, type ModeNotice } from "@/lib/domain/test-mode";
 import { uuidField } from "@/lib/schemas/common";
-import { addDomainSchema, createStoreSchema, paymentCredentialsSchema, updateStoreSchema } from "@/lib/schemas/stores";
+import { addDomainSchema, createStoreSchema, externalFrontendSchema, paymentCredentialsSchema, updateStoreSchema } from "@/lib/schemas/stores";
 
 const SLUG_CONFLICT = { conflict: CONFLICT_MESSAGES.storeSlug, conflictField: "slug" };
 
@@ -39,7 +39,20 @@ export async function updateStoreAction(_previous: unknown, formData: FormData):
   if (!id.success) return id.failure;
   const parsed = parseForm(updateStoreSchema, formData);
   if (!parsed.success) return parsed.failure;
-  // Set by the confirmation dialog: a store with an external frontend cannot keep its custom domains
+
+  return withTenant("stores:manage", async ({ tenantId }) => {
+    await stores.update(tenantId, id.data.storeId, parsed.data);
+    refreshStore(id.data.storeId);
+    return ok({ message: "Configurações salvas." });
+  }, SLUG_CONFLICT);
+}
+
+/** The store's own frontend. `removeDomains` is set by the confirmation dialog: a store with an external frontend cannot keep its custom domains. */
+export async function updateExternalFrontendAction(_previous: unknown, formData: FormData): Promise<ActionResult> {
+  const id = parseForm(storeIdSchema, formData);
+  if (!id.success) return id.failure;
+  const parsed = parseForm(externalFrontendSchema, formData);
+  if (!parsed.success) return parsed.failure;
   const removeDomains = formData.get("removeDomains") === "1" && parsed.data.externalFrontendUrl !== null;
 
   return withTenant("stores:manage", async ({ tenantId }) => {
@@ -52,8 +65,9 @@ export async function updateStoreAction(_previous: unknown, formData: FormData):
     }
     await stores.update(tenantId, id.data.storeId, parsed.data);
     refreshStore(id.data.storeId);
-    return ok({ message: removed > 0 ? `Configurações salvas. ${removed === 1 ? "Domínio removido" : `${removed} domínios removidos`}.` : "Configurações salvas." });
-  }, SLUG_CONFLICT);
+    const saved = parsed.data.externalFrontendUrl ? "Front externo salvo." : "Front externo removido: a plataforma volta a exibir a loja.";
+    return ok({ message: removed > 0 ? `${saved} ${removed === 1 ? "Domínio removido" : `${removed} domínios removidos`}.` : saved });
+  });
 }
 
 export async function addDomainAction(_previous: unknown, formData: FormData): Promise<ActionResult> {

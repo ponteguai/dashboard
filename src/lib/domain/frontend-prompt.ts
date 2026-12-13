@@ -62,6 +62,6 @@ export function buildFrontendPrompt({ slug, storeName, mcpUrl }: FrontendPromptI
     "- Mostre textos do catálogo como texto simples (nunca como HTML).",
     "- Tudo em português do Brasil, mobile first e acessível (rótulos, foco visível, contraste).",
     "",
-    'Ao terminar, me diga qual endereço publicado (origem, como https://minhaloja.exemplo.com) devo cadastrar em "Endereço da loja (front externo)" nas Configurações da loja na Ponteguai.',
+    'Ao terminar, me diga qual endereço publicado (origem, como https://minhaloja.exemplo.com) devo cadastrar em "Endereço da loja (front externo)" na aba Aparência da loja na Ponteguai.',
   ].join("\n");
 }

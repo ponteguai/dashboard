@@ -20,59 +20,6 @@ const store = { id: "6f0c5e4a-1d2b-4c3d-8e9f-0a1b2c3d4e5f", name: "Loja", slug: 
 const uploads = { enabled: false, storageOrigin: null, isDev: false };
 const suggestions = [{ phone: "+55 45 99999-0000", label: "Vendas · agente Sofia" }];
 
-describe("custom domains and an external frontend", () => {
-  const withDomain = { ...store, slug: "loja-teste" } as Store;
-
-  async function setAddressAndSave(domains: string[]) {
-    render(<StoreSettingsForm store={withDomain} readOnly={false} uploads={uploads} domains={domains} />);
-    await userEvent.type(screen.getByLabelText(/Endereço da loja \(front externo\)/), "https://minha-loja.vercel.app");
-    await userEvent.click(screen.getByRole("button", { name: "Salvar configurações" }));
-  }
-
-  it("asks before removing the domains, and saves with the removal flag only after confirming", async () => {
-    vi.mocked(updateStoreAction).mockResolvedValue({ ok: true });
-    await setAddressAndSave(["loja.cliente.com.br"]);
-
-    expect(await screen.findByText("Remover os domínios personalizados?")).toBeTruthy();
-    expect(screen.getByText("loja.cliente.com.br")).toBeTruthy();
-    expect(updateStoreAction).not.toHaveBeenCalled();
-
-    await userEvent.click(screen.getByRole("button", { name: "Remover domínios e salvar" }));
-    await waitFor(() => expect(updateStoreAction).toHaveBeenCalledTimes(1));
-    const sent = vi.mocked(updateStoreAction).mock.calls[0]![1] as FormData;
-    expect(sent.get("removeDomains")).toBe("1");
-    expect(sent.get("externalFrontendUrl")).toBe("https://minha-loja.vercel.app");
-  });
-
-  it("does nothing when the dialog is cancelled, and does not ask when the store has no domains", async () => {
-    vi.mocked(updateStoreAction).mockResolvedValue({ ok: true });
-    await setAddressAndSave(["loja.cliente.com.br"]);
-    await userEvent.click(await screen.findByRole("button", { name: "Voltar" }));
-    expect(updateStoreAction).not.toHaveBeenCalled();
-    cleanup();
-
-    await setAddressAndSave([]);
-    await waitFor(() => expect(updateStoreAction).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText("Remover os domínios personalizados?")).toBeNull();
-    expect((vi.mocked(updateStoreAction).mock.calls[0]![1] as FormData).get("removeDomains")).toBe("");
-  });
-
-  it("takes the \"also allowed\" origins only once there is a main address, and sends them as a list", async () => {
-    vi.mocked(updateStoreAction).mockResolvedValue({ ok: true });
-    render(<StoreSettingsForm store={withDomain} readOnly={false} uploads={uploads} />);
-    expect(screen.getByRole("button", { name: "Adicionar origem" }).matches(":disabled")).toBe(true);
-
-    await userEvent.type(screen.getByLabelText(/Endereço da loja \(front externo\)/), "https://minha-loja.vercel.app");
-    await userEvent.click(screen.getByRole("button", { name: "Adicionar origem" }));
-    await userEvent.type(screen.getByLabelText("Origem também permitida 1"), "https://teste.minha-loja.vercel.app");
-    await userEvent.click(screen.getByRole("button", { name: "Salvar configurações" }));
-
-    await waitFor(() => expect(updateStoreAction).toHaveBeenCalledTimes(1));
-    const sent = vi.mocked(updateStoreAction).mock.calls[0]![1] as FormData;
-    expect(JSON.parse(String(sent.get("allowedOrigins")))).toEqual(["https://teste.minha-loja.vercel.app"]);
-  });
-});
-
 describe("WhatsApp buyer notifications", () => {
   const names = ["notifyBuyersWhatsappOnOrder", "notifyBuyersWhatsappOnShipment", "notifyBuyersWhatsappOnRefund"] as const;
   const labels = [

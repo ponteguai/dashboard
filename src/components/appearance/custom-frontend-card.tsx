@@ -51,13 +51,13 @@ export function CustomFrontendCard({ slug, storeName, mcpUrl, externalFrontendUr
         </CardTitle>
         <CardDescription>
           Copie o prompt abaixo e cole em uma ferramenta de IA, como ChatGPT, Claude, Lovable, Cursor ou v0. Ela se conecta ao MCP da Ponteguai, lê o seu catálogo real e gera um site que usa a API da Ponteguai. Publique onde preferir (Vercel,
-          Netlify, Cloudflare Pages...) e cadastre o endereço do site na aba Configurações, no campo “Endereço da loja (front externo)”.
+          Netlify, Cloudflare Pages...) e cadastre o endereço do site no card “Integração com front externo”, logo abaixo, em “Endereço da loja (front externo)”.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {externalFrontend ? (
           <Alert tone="info" title="Esta loja já usa um front externo">
-            A loja é servida pelo front externo em <strong className="break-all">{externalFrontend}</strong>, e a plataforma não a exibe. Por isso o design da plataforma (editor manual e pré-visualização) fica oculto. Para voltar a usá-lo, esvazie o “Endereço da loja (front externo)” nas Configurações.
+            A loja é servida pelo front externo em <strong className="break-all">{externalFrontend}</strong>, e a plataforma não a exibe. Por isso o design da plataforma (editor manual e pré-visualização) fica oculto. Para voltar a usá-lo, esvazie o “Endereço da loja (front externo)” no card abaixo.
           </Alert>
         ) : null}
         <div className="space-y-2">
