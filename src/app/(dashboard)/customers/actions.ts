@@ -35,3 +35,25 @@ export async function updateCustomerAction(_previous: unknown, formData: FormDat
     return ok({ message: "Cliente salvo." });
   });
 }
+
+const eraseSchema = z.object({
+  customerId: uuidField("Cliente"),
+  confirmName: z.string().trim().min(1, "Digite o nome exato do cliente.").max(200, "Digite o nome exato do cliente."),
+});
+
+/**
+ * LGPD: irreversibly erases the personal data of a customer (orders stay, anonymized). The exact name is the confirmation;
+ * the API checks it again, together with orders in progress and whether the data was already erased.
+ */
+export async function eraseCustomerAction(_previous: unknown, formData: FormData): Promise<ActionResult> {
+  const parsed = parseForm(eraseSchema, formData);
+  if (!parsed.success) return parsed.failure;
+
+  return withTenant("privacy:manage", async ({ tenantId }) => {
+    await customers.erase(tenantId, parsed.data.customerId, parsed.data.confirmName);
+    revalidatePath("/customers");
+    revalidatePath(`/customers/${parsed.data.customerId}`);
+    revalidatePath("/orders");
+    return ok({ message: "Os dados pessoais do cliente foram removidos." });
+  });
+}

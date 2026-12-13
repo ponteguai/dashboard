@@ -164,6 +164,10 @@ export default async function AdminHealthPage() {
                     <span>Aguardando nova tentativa</span>
                     <span className="font-medium tabular-nums">{health.aiJobs.retrying}</span>
                   </li>
+                  <li className="flex justify-between gap-3">
+                    <span>Vencidas, ainda não processadas</span>
+                    <span className="font-medium tabular-nums">{health.aiJobs.overdue}</span>
+                  </li>
                 </ul>
                 {health.aiJobs.latestError ? (
                   <div className="space-y-1">

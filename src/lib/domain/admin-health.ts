@@ -89,6 +89,8 @@ export function healthReasonText(reason: AdminHealth["reasons"][number]): string
       return "O servidor MCP não responde.";
     case "ai_jobs_dead":
       return "Tarefas de IA morreram nas últimas 24 h: clientes ficaram sem resposta.";
+    case "ai_queue_backlog":
+      return "A fila de respostas da IA está parada: há tarefas vencidas esperando para serem processadas.";
     default:
       return reason.message;
   }

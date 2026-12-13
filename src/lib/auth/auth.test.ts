@@ -21,6 +21,13 @@ describe("can", () => {
     expect(can("operator", "channels:manage")).toBe(false);
   });
 
+  it("lets only owners and admins export and erase a customer's personal data (privacy:manage)", () => {
+    expect(can("owner", "privacy:manage")).toBe(true);
+    expect(can("admin", "privacy:manage")).toBe(true);
+    expect(can("operator", "privacy:manage")).toBe(false);
+    expect(can("support", "privacy:manage")).toBe(false);
+  });
+
   it("limits support to reading, shipments and conversations", () => {
     expect(permissionsOf("support")).toEqual(["read", "shipments:write", "conversations:write"]);
   });

@@ -347,7 +347,53 @@ export interface Customer {
   phone: string | null;
   email: string | null;
   kind: CustomerKind;
+  /** Set once the personal data was erased (LGPD): the customer is then "Cliente removido" and read-only. */
+  erasedAt: string | null;
   createdAt: string;
+}
+
+/** `GET /customers/:id/export` (LGPD): everything held about the customer. Served as a file, never rendered. */
+export interface CustomerDataExport {
+  generatedAt: string;
+  customer: { id: string; name: string; phone: string | null; email: string | null; kind: string; createdAt: string };
+  orders: Array<{
+    id: string;
+    storeId: string;
+    status: string;
+    isTest: boolean;
+    totalCents: number;
+    refundedCents: number;
+    notes: string | null;
+    shippingAddress: unknown;
+    createdAt: string;
+    paidAt: string | null;
+    items: Array<{ description: string; quantity: number; unitPriceCents: number }>;
+    shipments: Array<{
+      carrier: string | null;
+      trackingCode: string | null;
+      status: string;
+      estimatedDeliveryDate: string | null;
+      contactName: string | null;
+      contactPhone: string | null;
+      notes: string | null;
+      events: Array<{ occurredAt: string; status: string | null; description: string; location: string | null }>;
+    }>;
+    payments: Array<{ provider: string; status: string; amountCents: number; createdAt: string }>;
+    refunds: Array<{ status: string; amountCents: number; reason: string; createdAt: string }>;
+  }>;
+  orderRequests: Array<{ createdAt: string; status: string; contactName: string | null; items: unknown; notes: string | null }>;
+  conversations: Array<{
+    startedAt: string;
+    contactName: string | null;
+    messages: Array<{ at: string; direction: "in" | "out"; sender: "contact" | "agent" | "staff"; text: string }>;
+  }>;
+}
+
+/** `POST /customers/:id/erase`: what was erased (counts). Orders and payments stay, anonymized. */
+export interface CustomerErasure {
+  customerId: string;
+  erasedAt: string;
+  erased: { orders: number; shipments: number; orderRequests: number; conversations: number; messages: number };
 }
 
 export interface CreateCustomerInput {
@@ -1182,7 +1228,7 @@ export interface AdminAnnouncementPreview {
 export type PlatformHealthStatus = "ok" | "degraded" | "down";
 export type IntegrationState = "ok" | "failing" | "down" | "disabled" | "unknown";
 export type IntegrationName = "database" | "redis" | "llm" | "design_llm" | "evolution" | "email" | "stripe" | "storage" | "vercel_domains" | "clerk" | "sentry" | "mcp_server";
-export type HealthReasonCode = "database_unreachable" | "migrations_pending" | "signals_unavailable" | "redis_unreachable" | "integration_failing" | "mcp_unreachable" | "ai_jobs_dead";
+export type HealthReasonCode = "database_unreachable" | "migrations_pending" | "signals_unavailable" | "redis_unreachable" | "integration_failing" | "mcp_unreachable" | "ai_jobs_dead" | "ai_queue_backlog";
 
 /** One integration: configuration facts (never secrets) and what the API process that answered saw since it started. */
 export interface AdminIntegrationHealth {
@@ -1208,7 +1254,7 @@ export interface AdminHealth {
   migrations: { applied: number; available: number; pending: string[] } | null;
   mcpServer: { configured: boolean; reachable: boolean | null; version: string | null };
   integrations: AdminIntegrationHealth[];
-  aiJobs: { dead24h: number; failed24h: number; retrying: number; latestError: { message: string; at: string } | null } | null;
+  aiJobs: { dead24h: number; failed24h: number; retrying: number; overdue: number; oldestOverdueSeconds: number | null; latestError: { message: string; at: string } | null } | null;
   domains: { failed: number } | null;
   feePeriodsOverdue: number | null;
 }

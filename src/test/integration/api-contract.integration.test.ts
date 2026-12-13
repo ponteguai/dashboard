@@ -141,6 +141,8 @@ import type {
   Channel,
   CredentialStatus,
   Customer,
+  CustomerDataExport,
+  CustomerErasure,
   Conversation,
   OrderRequest,
   DashboardSummary,
@@ -196,6 +198,8 @@ import {
   credentialStatusSchema,
   createdInvitationSchema,
   customerSchema,
+  customerDataExportSchema,
+  customerErasureSchema,
   dashboardSummarySchema,
   domainSchema,
   feePeriodSchema,
@@ -585,6 +589,27 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     const bad = await apiError(customers.create(tenantId(), { name: "Beto", email: "not-an-email" }));
     expect(bad).toMatchObject({ status: 400, code: "validation_error" });
     expect((await apiError(customers.get(tenantId(), randomUUID()))).status).toBe(404);
+  });
+
+  it("exports and erases a customer's personal data (LGPD): wrong name refused, then anonymized and read-only", async () => {
+    const name = `Titular LGPD ${suffix}`;
+    const created = await customers.create(tenantId(), { name, phone: "+55 11 98888-7777", email: `titular-${suffix}@exemplo.com` });
+
+    const exported = await customers.exportData(tenantId(), created.id);
+    expect(exported.headers.get("content-disposition")).toBe(`attachment; filename="dados-cliente-${created.id.slice(0, 8)}.json"`);
+    const data = parse<CustomerDataExport>(customerDataExportSchema, await exported.json());
+    expect(data.customer).toMatchObject({ id: created.id, name, email: `titular-${suffix}@exemplo.com` });
+
+    expect(await apiError(customers.erase(tenantId(), created.id, "Outro nome"))).toMatchObject({ status: 400, code: "validation_error" });
+    expect((await customers.get(tenantId(), created.id)).erasedAt).toBeNull();
+
+    const erasure = parse<CustomerErasure>(customerErasureSchema, await customers.erase(tenantId(), created.id, name));
+    expect(erasure).toMatchObject({ customerId: created.id, erased: { orders: 0, conversations: 0, messages: 0 } });
+    expect(parse<Customer>(customerSchema, await customers.get(tenantId(), created.id))).toMatchObject({ name: "Cliente removido", phone: null, email: null, erasedAt: erasure.erasedAt });
+
+    expect(await apiError(customers.exportData(tenantId(), created.id))).toMatchObject({ status: 422, code: "business_rule_violation" });
+    expect(await apiError(customers.erase(tenantId(), created.id, "Cliente removido"))).toMatchObject({ status: 422, code: "business_rule_violation" });
+    expect(await apiError(customers.update(tenantId(), created.id, { name: "Voltei" }))).toMatchObject({ status: 422, code: "business_rule_violation" });
   });
 
   // ------------------------------------------------------------ orders

@@ -81,6 +81,22 @@ describe("friendlyError", () => {
     expect(translateApiMessage("something else entirely")).toBeNull();
   });
 
+  it("translates the customer privacy (LGPD) refusals, and does not mistake the customer's name for the company's", () => {
+    const message = (status: number, code: string, text: string) => friendlyError(make(status, code, text));
+    expect(message(400, "validation_error", "confirmName does not match the name of the customer")).toEqual({ message: "O nome digitado não é exatamente o nome do cliente." });
+    expect(message(400, "validation_error", "confirmName must be the exact name of the customer")).toEqual({ message: "O nome digitado não é exatamente o nome do cliente." });
+    expect(message(400, "validation_error", "confirmName does not match the tenant name").message).toMatch(/da empresa/);
+    expect(message(422, "business_rule_violation", "the customer has 1 order(s) in progress: complete or cancel them before erasing the data").message).toBe(
+      "Este cliente tem 1 pedido em andamento. Conclua ou cancele esse pedido antes de remover os dados.",
+    );
+    expect(message(422, "business_rule_violation", "the customer has 3 order(s) in progress: complete or cancel them before erasing the data").message).toBe(
+      "Este cliente tem 3 pedidos em andamento. Conclua ou cancele esses pedidos antes de remover os dados.",
+    );
+    expect(message(422, "business_rule_violation", "the personal data of this customer was already erased").message).toBe("Os dados pessoais deste cliente já foram removidos.");
+    expect(message(422, "business_rule_violation", "the personal data of this customer was erased: there is nothing to export").message).toMatch(/não há o que exportar/);
+    expect(message(422, "business_rule_violation", "the personal data of this customer was erased: it cannot be edited").message).toMatch(/não pode mais ser editado/);
+  });
+
   it("translates the plan limit messages of every limited resource, keeping the plan name and number", () => {
     const limit = (text: string) => friendlyError(make(402, "plan_limit_reached", text)).message;
     expect(limit("the Free plan allows 1 WhatsApp number: upgrade to connect more")).toBe("O plano Free permite 1 número de WhatsApp. Faça upgrade para ter mais.");

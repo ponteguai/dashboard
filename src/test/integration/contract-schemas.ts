@@ -85,7 +85,63 @@ export const customerSchema = z.object({
   phone: nullableString,
   email: nullableString,
   kind: z.enum(["retail", "wholesale"]),
+  erasedAt: iso.nullable(),
   createdAt: iso,
+});
+
+export const customerErasureSchema = z.object({
+  customerId: uuid,
+  erasedAt: iso,
+  erased: z.object({
+    orders: z.number().int().min(0),
+    shipments: z.number().int().min(0),
+    orderRequests: z.number().int().min(0),
+    conversations: z.number().int().min(0),
+    messages: z.number().int().min(0),
+  }),
+});
+
+/** The LGPD export is only streamed as a file by the dashboard; the schema still checks the whole documented shape. */
+export const customerDataExportSchema = z.object({
+  generatedAt: iso,
+  customer: z.object({ id: uuid, name: z.string(), phone: nullableString, email: nullableString, kind: z.string(), createdAt: iso }),
+  orders: z.array(
+    z.object({
+      id: uuid,
+      storeId: uuid,
+      status: z.string(),
+      isTest: z.boolean(),
+      totalCents: cents,
+      refundedCents: cents,
+      notes: nullableString,
+      shippingAddress: z.unknown(),
+      createdAt: iso,
+      paidAt: iso.nullable(),
+      items: z.array(z.object({ description: z.string(), quantity: z.number().int(), unitPriceCents: cents })),
+      shipments: z.array(
+        z.object({
+          carrier: nullableString,
+          trackingCode: nullableString,
+          status: z.string(),
+          estimatedDeliveryDate: nullableString,
+          contactName: nullableString,
+          contactPhone: nullableString,
+          notes: nullableString,
+          events: z.array(z.object({ occurredAt: iso, status: nullableString, description: z.string(), location: nullableString })),
+        }),
+      ),
+      payments: z.array(z.object({ provider: z.string(), status: z.string(), amountCents: cents, createdAt: iso })),
+      refunds: z.array(z.object({ status: z.string(), amountCents: cents, reason: z.string(), createdAt: iso })),
+    }),
+  ),
+  orderRequests: z.array(z.object({ createdAt: iso, status: z.string(), contactName: nullableString, items: z.unknown(), notes: nullableString })),
+  conversations: z.array(
+    z.object({
+      startedAt: iso,
+      contactName: nullableString,
+      messages: z.array(z.object({ at: iso, direction: z.enum(["in", "out"]), sender: z.enum(["contact", "agent", "staff"]), text: z.string() })),
+    }),
+  ),
 });
 
 export const shippingAddressSchema = z.object({

@@ -24,9 +24,12 @@ const columns: Column<Customer>[] = [
     key: "name",
     header: "Nome",
     cell: (customer) => (
-      <Link href={`/customers/${customer.id}`} className="font-medium text-primary hover:underline">
-        {customer.name}
-      </Link>
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <Link href={`/customers/${customer.id}`} className="font-medium text-primary hover:underline">
+          {customer.name}
+        </Link>
+        {customer.erasedAt ? <Badge tone="warning">Dados removidos</Badge> : null}
+      </span>
     ),
   },
   { key: "contact", header: "Contato", hideOnMobile: true, cell: (customer) => <span className="break-all">{customer.email ?? customer.phone ?? "—"}</span> },

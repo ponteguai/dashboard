@@ -15,6 +15,7 @@ export const PERMISSIONS = [
   "orders:refund",
   "audit:read",
   "ai_access:manage",
+  "privacy:manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
