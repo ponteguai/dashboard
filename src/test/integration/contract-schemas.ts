@@ -38,6 +38,23 @@ export const storeSchema = z.object({
   notifyBuyersWhatsappOnRefund: z.boolean(),
   notifyBuyersWhatsappOnUnpaid: z.boolean(),
   handoffAlertPhone: z.string().nullable(),
+  banners: z.array(
+    z.object({
+      id: z.string(),
+      imageUrl: z.string(),
+      mobileImageUrl: z.string().nullable(),
+      alt: z.string(),
+      title: nullableString,
+      text: nullableString,
+      ctaLabel: nullableString,
+      link: nullableString,
+      tone: z.enum(["dark", "light"]),
+      position: z.enum(["left", "right"]),
+      active: z.boolean(),
+      startsAt: z.string().nullable(),
+      endsAt: z.string().nullable(),
+    }),
+  ),
   paymentsMode: z.enum(["test", "live", "none"]),
   createdAt: iso,
 });

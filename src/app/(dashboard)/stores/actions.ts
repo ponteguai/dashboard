@@ -11,7 +11,7 @@ import type { SaveCredentialsResult } from "@/lib/api/types";
 import { verifyOutcomeMessage } from "@/lib/domain/custom-domains";
 import { describeModeChange, type ModeNotice } from "@/lib/domain/test-mode";
 import { uuidField } from "@/lib/schemas/common";
-import { addDomainSchema, createStoreSchema, externalFrontendSchema, paymentCredentialsSchema, updateStoreSchema } from "@/lib/schemas/stores";
+import { addDomainSchema, createStoreSchema, externalFrontendSchema, paymentCredentialsSchema, updateBannersSchema, updateStoreSchema } from "@/lib/schemas/stores";
 
 const SLUG_CONFLICT = { conflict: CONFLICT_MESSAGES.storeSlug, conflictField: "slug" };
 
@@ -67,6 +67,20 @@ export async function updateExternalFrontendAction(_previous: unknown, formData:
     refreshStore(id.data.storeId);
     const saved = parsed.data.externalFrontendUrl ? "Front externo salvo." : "Front externo removido: a plataforma volta a exibir a loja.";
     return ok({ message: removed > 0 ? `${saved} ${removed === 1 ? "Domínio removido" : `${removed} domínios removidos`}.` : saved });
+  });
+}
+
+/** The home banners: the complete list replaces the saved one. */
+export async function updateBannersAction(_previous: unknown, formData: FormData): Promise<ActionResult> {
+  const id = parseForm(storeIdSchema, formData);
+  if (!id.success) return id.failure;
+  const parsed = parseForm(updateBannersSchema, formData);
+  if (!parsed.success) return parsed.failure;
+
+  return withTenant("stores:manage", async ({ tenantId }) => {
+    await stores.update(tenantId, id.data.storeId, { banners: parsed.data.banners });
+    refreshStore(id.data.storeId);
+    return ok({ message: parsed.data.banners.length === 0 ? "Banners removidos." : "Banners salvos." });
   });
 }
 

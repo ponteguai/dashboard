@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { StoreBannerInput } from "@/lib/api/types";
+import { bannerProblem, MAX_BANNERS } from "@/lib/domain/banners";
 import { isValidSlug, slugHints } from "@/lib/domain/slug";
 import { isImageUrl, normalizeHostnameInput, parseHttpsOrigin } from "@/lib/domain/urls";
 import { checkbox, clearablePattern, clearableText, EMAIL_RE, jsonField, requiredText } from "./common";
@@ -97,6 +99,62 @@ export const updateStoreSchema = z.object({
   notifyBuyersWhatsappOnUnpaid: checkbox,
   // Blank clears it: the staff number is optional and private
   handoffAlertPhone: clearablePattern("Número para avisos da equipe", /^\+?[0-9 ()-]{8,30}$/, "Número para avisos da equipe: use de 8 a 30 dígitos, com + e separadores opcionais.", 30),
+});
+
+const blankToNull = (value: string | null | undefined) => (value && value.trim() !== "" ? value.trim() : null);
+
+const bannerSchema = z.object({
+  id: z.string().nullable().optional(),
+  imageUrl: z.string().trim(),
+  mobileImageUrl: z.string().trim().nullable().optional(),
+  alt: z.string().trim().max(200, "a descrição da imagem aceita até 200 caracteres."),
+  title: z.string().trim().max(80, "o título aceita até 80 caracteres.").nullable().optional(),
+  text: z.string().trim().max(200, "o texto aceita até 200 caracteres.").nullable().optional(),
+  ctaLabel: z.string().trim().max(40, "o rótulo do botão aceita até 40 caracteres.").nullable().optional(),
+  link: z.string().trim().max(500, "o link aceita até 500 caracteres.").nullable().optional(),
+  tone: z.enum(["dark", "light"]),
+  position: z.enum(["left", "right"]),
+  active: z.boolean(),
+  startsAt: z.string().nullable().optional(),
+  endsAt: z.string().nullable().optional(),
+});
+
+/** The home banners (Aparência tab): the complete list, posted as JSON. Blank optional fields become `null`. */
+export const updateBannersSchema = z.object({
+  banners: jsonField(z.array(bannerSchema).max(MAX_BANNERS, `Banners: no máximo ${MAX_BANNERS}.`), "Banners").transform((list, ctx) => {
+    const banners: StoreBannerInput[] = [];
+    list.forEach((banner, index) => {
+      const normalized: StoreBannerInput = {
+        id: blankToNull(banner.id),
+        imageUrl: banner.imageUrl,
+        mobileImageUrl: blankToNull(banner.mobileImageUrl),
+        alt: banner.alt,
+        title: blankToNull(banner.title),
+        text: blankToNull(banner.text),
+        ctaLabel: blankToNull(banner.ctaLabel),
+        link: blankToNull(banner.link),
+        tone: banner.tone,
+        position: banner.position,
+        active: banner.active,
+        startsAt: blankToNull(banner.startsAt),
+        endsAt: blankToNull(banner.endsAt),
+      };
+      const problem = bannerProblem({
+        imageUrl: normalized.imageUrl,
+        mobileImageUrl: normalized.mobileImageUrl ?? "",
+        alt: normalized.alt,
+        title: normalized.title ?? "",
+        text: normalized.text ?? "",
+        ctaLabel: normalized.ctaLabel ?? "",
+        link: normalized.link ?? "",
+        startsAt: normalized.startsAt,
+        endsAt: normalized.endsAt,
+      });
+      if (problem) ctx.addIssue({ code: "custom", message: `Banner ${index + 1}: ${problem}` });
+      banners.push(normalized);
+    });
+    return banners;
+  }),
 });
 
 /** The store's own frontend (Aparência tab): its main address and the origins that are also allowed to call the API. */

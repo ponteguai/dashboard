@@ -4,6 +4,14 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota
 [versionamento semântico](https://semver.org/lang/pt-BR/) quando passar a publicar versões.
 
+## [0.5.0] - 2026-12-14
+
+Requer a API 0.6.0 (campo `banners` da loja).
+
+### Adicionado
+
+- **Banners da página inicial** na aba **Aparência** da loja (também para lojas com front externo, que leem os banners pela API): até 6 banners, cada um com imagem para telas grandes e, se quiser, imagem para celular (envio direto ou URL), descrição da imagem (obrigatória), título, texto e botão opcionais, cores do texto (claro/escuro) e lado do texto. O **link é opcional**: o banner pode não abrir nada, abrir uma **página da loja** (como `/perfumes`) ou um **endereço externo** (https, como um link de WhatsApp); sem texto de botão, o banner inteiro vira o link. Cada banner tem um interruptor (ligado/desligado) e **data de início e de fim** opcionais, e mostra a situação: No ar, Agendado, Encerrado ou Desligado. Reordenar, remover e uma pré-visualização do banner. Não há limite por plano. Somente quem gerencia a loja salva; os demais veem a lista.
+
 ## [0.4.0] - 2026-12-12
 
 ### Changed
