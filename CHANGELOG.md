@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [0.4.0] - 2026-12-12
 
+### Changed
+
+- **Administração com menu lateral**: o back-office (`/admin`) troca a barra de abas por um menu lateral escuro, com as 12 seções agrupadas em Empresas (Empresas, Domínios, Comunicados), WhatsApp e IA (Tarefas de IA, Canais de WhatsApp, Uso de IA), Financeiro (Planos, Taxas de cobrança, Reembolsos pendentes) e Operação (Saúde da plataforma, Auditoria), mais a «Visão geral». No celular o menu abre como gaveta. A busca global e o menu do usuário ficam na barra superior, e «Voltar ao painel» fica no rodapé do menu.
+
 ### Added
 
 - **Assinatura em duas abas**: a tela «Assinatura» passa a ter as abas «Plano» (seu plano, uso dos limites e planos disponíveis; é a aba inicial, inclusive no retorno do pagamento do Stripe) e «Taxas» (a taxa acumulada e o histórico de taxas, em `/settings/billing?tab=fees`). A aba «Taxas» só aparece quando a cobrança está ativada, e o histórico só é buscado ao abri-la.

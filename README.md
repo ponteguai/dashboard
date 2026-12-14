@@ -365,7 +365,7 @@ carregamento do resumo é a única chamada que decide.
 
 ### Administração da plataforma (`/admin`)
 
-Back-office da equipe da plataforma, visualmente distinto (faixa escura "Administração da plataforma").
+Back-office da equipe da plataforma, visualmente distinto: menu lateral escuro com as seções agrupadas (Empresas, WhatsApp e IA, Financeiro, Operação; `components/admin/admin-nav.tsx`), que vira uma gaveta no celular, e uma barra superior com a busca global e o menu do usuário (`components/admin/admin-shell.tsx`).
 
 - **Quem é administrador**: na **API**, defina `PLATFORM_ADMIN_USER_IDS` com o(s) id(s) de usuário do Clerk
   (`user_...`, separados por vírgula). Sem nenhum configurado, as rotas `/v1/admin` respondem 404; para quem não está na
