@@ -8,6 +8,7 @@ import { Menu, Plus, ShieldCheck, Store, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarNav } from "./sidebar-nav";
 import { LinkPending } from "@/components/ui/link-pending";
+import { LegalLinks } from "./legal-links";
 import { TenantSwitcher } from "./tenant-switcher";
 import type { Role, UserTenant } from "@/lib/api/types";
 import type { NavBadges, NavFlags } from "@/lib/nav/items";
@@ -74,6 +75,7 @@ export function AppShell({ role, tenants, activeTenantId, badges, flags, platfor
         <div className="space-y-1 border-t border-border p-3">
           {platformAdmin ? <AdminLink /> : null}
           <NewCompanyLink />
+          <LegalLinks className="px-3 pt-2" />
         </div>
       </aside>
 
@@ -104,6 +106,7 @@ export function AppShell({ role, tenants, activeTenantId, badges, flags, platfor
                 <div className="space-y-1 border-t border-border p-3" onClick={() => setDrawerOpen(false)}>
                   {platformAdmin ? <AdminLink /> : null}
                   <NewCompanyLink />
+                  <LegalLinks className="px-3 pt-2" />
                 </div>
               </DialogPrimitive.Content>
             </DialogPrimitive.Portal>

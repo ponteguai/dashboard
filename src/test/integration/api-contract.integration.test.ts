@@ -53,10 +53,11 @@ import {
   removeDomainAction,
   savePaymentCredentialsAction,
   updateStoreAction,
+  updateExternalFrontendAction,
   verifyDomainAction,
 } from "@/app/(dashboard)/stores/actions";
 import { createTenantAction } from "@/app/onboarding/actions";
-import { previewThemeAction, refreshPreviewsAction, saveThemeAction, suggestDesignsAction } from "@/app/(dashboard)/stores/theme-actions";
+import { previewThemeAction, saveThemeAction } from "@/app/(dashboard)/stores/theme-actions";
 import { selectTenantAction } from "@/app/(dashboard)/actions";
 import {
   addShipmentAction,
@@ -78,6 +79,7 @@ import { openPortalAction, startCheckoutAction } from "@/app/(dashboard)/setting
 import { createAgentAction, deleteAgentAction, updateAgentAction } from "@/app/(dashboard)/agents/actions";
 import { connectChannelAction, createChannelAction, deleteChannelAction } from "@/app/(dashboard)/channels/actions";
 import { account, dashboard } from "@/lib/api/account";
+import { analytics } from "@/lib/api/analytics";
 import { agents, channels, conversations, orderRequests } from "@/lib/api/assistant";
 import { billing } from "@/lib/api/billing";
 import { customers } from "@/lib/api/customers";
@@ -133,7 +135,6 @@ import type {
   Refund,
   ShipmentEvent,
   StoreTheme,
-  SuggestResponse,
   ThemePreview,
   ThemeResponse,
   Agent,
@@ -141,9 +142,12 @@ import type {
   Channel,
   CredentialStatus,
   Customer,
+  CustomerDataExport,
+  CustomerErasure,
   Conversation,
   OrderRequest,
   DashboardSummary,
+  AgentFunnel,
   AdminStoreProduct,
   FeePeriod,
   Invitation,
@@ -167,7 +171,7 @@ import { addressLabelText } from "@/lib/domain/address";
 import { canOpenPortal, canStartCheckout, PLAN_RESOURCES, usageOf } from "@/lib/domain/billing";
 import { allowedShipmentStatuses, canAddShipment, canCancelOrder, canMarkPaid, itemAllocations, orderTotal, unallocatedItems, unitPriceFor } from "@/lib/domain/orders";
 import { buildOrderTrackingUrl, storefrontBaseUrl, withPreviewToken } from "@/lib/domain/urls";
-import { defaultTheme, draftToTheme, effectivePalette, isPreviewExpired, minutesLeft, themeToDraft } from "@/lib/domain/theme";
+import { defaultTheme, effectivePalette, isPreviewExpired, minutesLeft } from "@/lib/domain/theme";
 import { buildPageInfo, pageRequest } from "@/lib/domain/pagination";
 import { formatMegabytes, isTicketExpired, isUploadOriginAllowed, parseUploadTicket, uploadsConfigFromEnv, type UploadTicket } from "@/lib/domain/uploads";
 import {
@@ -196,7 +200,10 @@ import {
   credentialStatusSchema,
   createdInvitationSchema,
   customerSchema,
+  customerDataExportSchema,
+  customerErasureSchema,
   dashboardSummarySchema,
+  agentFunnelSchema,
   domainSchema,
   feePeriodSchema,
   invitationSchema,
@@ -212,7 +219,6 @@ import {
   shipmentSchema,
   storeSchema,
   storeThemeSchema,
-  suggestResponseSchema,
   tenantSchema,
   themePreviewSchema,
   themeResponseSchema,
@@ -356,7 +362,7 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     const id = idFrom(created.redirectTo);
 
     s.store = parse<Store>(storeSchema, await stores.get(tenantId(), id));
-    expect(s.store).toMatchObject({ name: `Loja ${suffix}`, slug: s.storeSlug, status: "active", allowedOrigins: [], description: null, primaryColor: null, notifyBuyersOnShipment: true });
+    expect(s.store).toMatchObject({ name: `Loja ${suffix}`, slug: s.storeSlug, status: "active", externalFrontendUrl: null, allowedOrigins: [], description: null, primaryColor: null, notifyBuyersOnShipment: true, notifyBuyersWhatsappOnOrder: false,     notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false, notifyBuyersWhatsappOnUnpaid: false, handoffAlertPhone: null });
 
     const duplicate = expectFail(await createStoreAction(null, fd({ name: "Outra", slug: s.storeSlug })));
     expect(duplicate.code).toBe("conflict");
@@ -369,7 +375,7 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     expect(friendlyError(raw).message).toMatch(/Dados inválidos|slug/i);
   });
 
-  it("PATCH store settings (profile, brand color, contact, allowedOrigins, slug change) and GET one / list", async () => {
+  it("PATCH store settings (profile, brand color, contact, external frontend and extra origins, slug change) and GET one / list", async () => {
     const newSlug = `ct-${suffix}-b`;
     expectOk(
       await updateStoreAction(
@@ -384,7 +390,6 @@ describe.skipIf(!enabled)("API contract (live)", () => {
           primaryColor: "#1A2B3C",
           contactEmail: `Contato-${suffix}@Exemplo.com.br`,
           contactPhone: "+55 11 91234-5678",
-          allowedOrigins: JSON.stringify(["https://Minha-Loja.vercel.app/", "https://minha-loja.vercel.app"]),
           notifyBuyersOnShipment: "on",
           notifyBuyersOnRefund: "on",
         }),
@@ -400,16 +405,33 @@ describe.skipIf(!enabled)("API contract (live)", () => {
       primaryColor: "#1a2b3c",
       contactEmail: `contato-${suffix}@exemplo.com.br`,
       contactPhone: "+55 11 91234-5678",
-      allowedOrigins: ["https://minha-loja.vercel.app"],
+      externalFrontendUrl: null,
+      allowedOrigins: [],
     });
     const listed = parseList<Store>(storeSchema, await stores.list(tenantId()));
     expect(listed.find((store) => store.id === s.store.id)).toEqual(fetched);
     s.store = fetched;
     s.storeSlug = fetched.slug;
 
+    // The external frontend has its own form: a main address and the "also allowed" origins (own action; settings saves never touch them)
+    expectOk(
+      await updateExternalFrontendAction(
+        null,
+        fd({
+          storeId: s.store.id,
+          externalFrontendUrl: "https://Minha-Loja.vercel.app/",
+          allowedOrigins: JSON.stringify(["https://Minha-Loja.vercel.app/", "https://teste.minha-loja.vercel.app", "https://teste.minha-loja.vercel.app"]),
+        }),
+      ),
+    );
+    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ externalFrontendUrl: "https://minha-loja.vercel.app", allowedOrigins: ["https://teste.minha-loja.vercel.app"] });
+    expectOk(await updateStoreAction(null, fd({ storeId: s.store.id, name: s.store.name, slug: newSlug, status: "active", description: "x", logoUrl: "", primaryColor: "", contactEmail: "", contactPhone: "", notifyBuyersOnShipment: "on", notifyBuyersOnRefund: "on" })));
+    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ externalFrontendUrl: "https://minha-loja.vercel.app", allowedOrigins: ["https://teste.minha-loja.vercel.app"] });
+    expectOk(await updateExternalFrontendAction(null, fd({ storeId: s.store.id, externalFrontendUrl: "", allowedOrigins: "[]" })));
+
     // Clearing optional fields (blank -> null) and the PATCH-with-nothing-to-change rule
-    expectOk(await updateStoreAction(null, fd({ storeId: s.store.id, name: s.store.name, slug: newSlug, status: "active", description: "", logoUrl: "", primaryColor: "", contactEmail: "",     contactPhone: "", allowedOrigins: "[]", notifyBuyersOnShipment: "on", notifyBuyersOnRefund: "on" })));
-        expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ description: null, logoUrl: null, primaryColor: null, contactEmail: null, contactPhone: null, allowedOrigins: [], notifyBuyersOnShipment: true, notifyBuyersOnRefund: true });
+    expectOk(await updateStoreAction(null, fd({ storeId: s.store.id, name: s.store.name, slug: newSlug, status: "active", description: "", logoUrl: "", primaryColor: "", contactEmail: "", contactPhone: "", notifyBuyersOnShipment: "on", notifyBuyersOnRefund: "on" })));
+    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ description: null, logoUrl: null, primaryColor: null, contactEmail: null, contactPhone: null, externalFrontendUrl: null, allowedOrigins: [], notifyBuyersOnShipment: true, notifyBuyersOnRefund: true });
   });
 
   it("notifyBuyersOnShipment: defaults to true, the settings switch turns it off and on (PATCH round trip)", async () => {
@@ -429,6 +451,19 @@ describe.skipIf(!enabled)("API contract (live)", () => {
 
     const invalid = await apiError(stores.update(tenantId(), s.store.id, { notifyBuyersOnShipment: "yes" as unknown as boolean }));
     expect(invalid.status).toBe(400);
+  });
+
+  it("WhatsApp buyer notifications: off by default, the settings switches turn each one on and off (PATCH round trip)", async () => {
+    const form = (extra: Record<string, string>) =>
+      fd({ storeId: s.store.id, name: s.store.name, slug: s.store.slug, status: "active", description: "", logoUrl: "", primaryColor: "", contactEmail: "", contactPhone: "", allowedOrigins: "[]", notifyBuyersOnShipment: "on", notifyBuyersOnRefund: "on", ...extra });
+
+    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false, notifyBuyersWhatsappOnUnpaid: false, handoffAlertPhone: null });
+    expectOk(await updateStoreAction(null, form({ notifyBuyersWhatsappOnOrder: "on", notifyBuyersWhatsappOnRefund: "on", notifyBuyersWhatsappOnUnpaid: "on", handoffAlertPhone: "+55 45 98888-7777" })));
+    expect(parse<Store>(storeSchema, await stores.get(tenantId(), s.store.id))).toMatchObject({ notifyBuyersWhatsappOnOrder: true, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: true, notifyBuyersWhatsappOnUnpaid: true, handoffAlertPhone: "+55 45 98888-7777" });
+    expectOk(await updateStoreAction(null, form({})));
+    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false, notifyBuyersWhatsappOnUnpaid: false, handoffAlertPhone: null });
+    expect((await stores.update(tenantId(), s.store.id, { notifyBuyersWhatsappOnShipment: true })).notifyBuyersWhatsappOnShipment).toBe(true);
+    expect((await stores.update(tenantId(), s.store.id, { notifyBuyersWhatsappOnShipment: false })).notifyBuyersWhatsappOnShipment).toBe(false);
   });
 
   it("GET /stores/:id maps 404 and malformed ids; orNotFound turns both into the 404 page", async () => {
@@ -557,6 +592,27 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     const bad = await apiError(customers.create(tenantId(), { name: "Beto", email: "not-an-email" }));
     expect(bad).toMatchObject({ status: 400, code: "validation_error" });
     expect((await apiError(customers.get(tenantId(), randomUUID()))).status).toBe(404);
+  });
+
+  it("exports and erases a customer's personal data (LGPD): wrong name refused, then anonymized and read-only", async () => {
+    const name = `Titular LGPD ${suffix}`;
+    const created = await customers.create(tenantId(), { name, phone: "+55 11 98888-7777", email: `titular-${suffix}@exemplo.com` });
+
+    const exported = await customers.exportData(tenantId(), created.id);
+    expect(exported.headers.get("content-disposition")).toBe(`attachment; filename="dados-cliente-${created.id.slice(0, 8)}.json"`);
+    const data = parse<CustomerDataExport>(customerDataExportSchema, await exported.json());
+    expect(data.customer).toMatchObject({ id: created.id, name, email: `titular-${suffix}@exemplo.com` });
+
+    expect(await apiError(customers.erase(tenantId(), created.id, "Outro nome"))).toMatchObject({ status: 400, code: "validation_error" });
+    expect((await customers.get(tenantId(), created.id)).erasedAt).toBeNull();
+
+    const erasure = parse<CustomerErasure>(customerErasureSchema, await customers.erase(tenantId(), created.id, name));
+    expect(erasure).toMatchObject({ customerId: created.id, erased: { orders: 0, conversations: 0, messages: 0 } });
+    expect(parse<Customer>(customerSchema, await customers.get(tenantId(), created.id))).toMatchObject({ name: "Cliente removido", phone: null, email: null, erasedAt: erasure.erasedAt });
+
+    expect(await apiError(customers.exportData(tenantId(), created.id))).toMatchObject({ status: 422, code: "business_rule_violation" });
+    expect(await apiError(customers.erase(tenantId(), created.id, "Cliente removido"))).toMatchObject({ status: 422, code: "business_rule_violation" });
+    expect(await apiError(customers.update(tenantId(), created.id, { name: "Voltei" }))).toMatchObject({ status: 422, code: "business_rule_violation" });
   });
 
   // ------------------------------------------------------------ orders
@@ -1328,18 +1384,16 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     });
   });
 
-  // ------------------------------------------------------------ store design (theme, preview, AI studio)
+  // ------------------------------------------------------------ store design (theme, preview)
 
   describe("store design", () => {
     const base = () => ({ ...defaultTheme("#0f766e"), hero: { headline: `Loja ${suffix}`, subheadline: "Importados com garantia", ctaLabel: "Ver produtos" } });
-    const TINY_PNG =
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-    let aiEnabled = false;
 
-    it("GET theme: no design yet; aiEnabled is reported (both values are valid)", async () => {
-      const response = parse<ThemeResponse>(themeResponseSchema, await theme.get(tenantId(), s.store.id));
+    it("GET theme: no design yet, and only the theme is returned", async () => {
+      const raw = await theme.get(tenantId(), s.store.id);
+      const response = parse<ThemeResponse>(themeResponseSchema, raw);
       expect(response.theme).toBeNull();
-      aiEnabled = response.aiEnabled;
+      expect(Object.keys(raw)).toEqual(["theme"]);
     });
 
     it("POST preview: signed token for ~30 minutes, slug of the store, theme echoed; the preview URL builder uses it", async () => {
@@ -1358,9 +1412,6 @@ describe.skipIf(!enabled)("API contract (live)", () => {
       const viaAction = expectOk(await previewThemeAction(s.store.id, base()));
       expect(viaAction.token).toMatch(/\S{20,}/);
       expect(viaAction.theme.hero.headline).toBe(`Loja ${suffix}`);
-      const refreshed = expectOk(await refreshPreviewsAction(s.store.id, [base(), { ...base(), radius: "lg" }]));
-      expect(refreshed.previews).toHaveLength(2);
-      for (const item of refreshed.previews) expect(isPreviewExpired(item.expiresAt, now)).toBe(false);
     });
 
     it("the contrast mirror matches the API's auto-correction of unreadable text colors", async () => {
@@ -1422,73 +1473,6 @@ describe.skipIf(!enabled)("API contract (live)", () => {
       expect((await apiError(theme.preview(tenantId(), id, base()))).status).toBe(404);
       expect(expectFail(await saveThemeAction(id, null)).code).toBe("not_found");
     });
-
-    it("suggest: without an AI key the 422 is mapped; with one, 1-3 validated suggestions come back", async () => {
-      const form = (extra: Record<string, string | number | undefined>) => fd({ storeId: s.store.id, ...extra });
-
-      if (!aiEnabled) {
-        const failure = expectFail(await suggestDesignsAction(null, form({ prompt: "loja de eletrônicos premium, tons escuros", count: 3 })));
-        expect(failure.code).toBe("business_rule_violation");
-        expect(failure.error).toBe("A IA de design não está configurada nesta plataforma. Peça ao administrador da plataforma para configurar a chave de IA.");
-        const raw = await apiError(theme.suggest(tenantId(), s.store.id, { prompt: "x" }));
-        expect(raw).toMatchObject({ status: 422, code: "business_rule_violation" });
-        return;
-      }
-
-      const first = expectOk(await suggestDesignsAction(null, form({ prompt: "loja de eletrônicos premium, tons escuros", count: 3 })));
-      const response = parse<SuggestResponse>(suggestResponseSchema, { suggestions: first.suggestions, expiresAt: first.expiresAt, notes: first.notes });
-      expect(response.suggestions.length).toBeGreaterThanOrEqual(1);
-      expect(response.suggestions.length).toBeLessThanOrEqual(3);
-      expect(isPreviewExpired(response.expiresAt)).toBe(false);
-      for (const suggestion of response.suggestions) {
-        // each suggestion is already normalized: the contrast mirror must not change it
-        expect(effectivePalette(suggestion.theme.palette).text).toBe(suggestion.theme.palette.text.toLowerCase());
-        expect(draftToTheme(themeToDraft(suggestion.theme)).success).toBe(true);
-        expect(withPreviewToken("https://loja.exemplo.com/x", suggestion.previewToken)).toContain("?preview=");
-      }
-
-      const one = expectOk(await suggestDesignsAction(null, form({ prompt: "moderna e colorida para público jovem", count: 1 })));
-      expect(one.suggestions).toHaveLength(1);
-
-      const withImage = parse<SuggestResponse>(suggestResponseSchema, await theme.suggest(tenantId(), s.store.id, { images: [TINY_PNG], count: 1 }));
-      expect(withImage.suggestions).toHaveLength(1);
-
-      // An unusable reference is a note or a mapped error, never an unhandled exception
-      const reference = await theme.suggest(tenantId(), s.store.id, { referenceUrl: "https://example.invalid/", prompt: "teste", count: 1 }).then(
-        (value) => ({ value }),
-        (error: unknown) => ({ error }),
-      );
-      if ("error" in reference) {
-        expect(reference.error).toBeInstanceOf(ApiError);
-        expect(friendlyError(reference.error as ApiError).message).not.toMatch(/erro inesperado/i);
-      } else {
-        expect(parse<SuggestResponse>(suggestResponseSchema, reference.value).notes.length).toBeGreaterThanOrEqual(0);
-      }
-
-      // The API's own validation (bypassing the dashboard's) maps to fields
-      const badCount = await apiError(theme.suggest(tenantId(), s.store.id, { prompt: "a", count: 4 }));
-      expect(badCount.status).toBe(400);
-      expect(apiFieldErrors(badCount.message)).toEqual({ count: "Escolha de 1 a 3 sugestões." });
-      const badImage = await apiError(theme.suggest(tenantId(), s.store.id, { images: ["data:image/png;base64,AAAAAAAAAAAAAAAAAAAAAAAA"] }));
-      expect(apiFieldErrors(badImage.message)).toEqual({ images: "Imagem 1: o arquivo não é uma imagem válida." });
-      const empty = await apiError(theme.suggest(tenantId(), s.store.id, {}));
-      expect(apiFieldErrors(empty.message)).toEqual({ _form: "Descreva a loja, envie uma imagem ou informe uma URL de referência." });
-      const badReference = await apiError(theme.suggest(tenantId(), s.store.id, { referenceUrl: "http://example.com", prompt: "a" }));
-      expect(badReference.status).toBe(400);
-
-      // Hourly limit (only when the API runs with a small DESIGN_AI_PER_HOUR; set TEST_DESIGN_AI_PER_HOUR to the same value)
-      const perHour = Number(process.env.TEST_DESIGN_AI_PER_HOUR ?? 0);
-      if (perHour > 0) {
-        let limited: ActionFailure | null = null;
-        for (let attempt = 0; attempt <= perHour && !limited; attempt += 1) {
-          const result = await suggestDesignsAction(null, form({ prompt: "limite", count: 1 }));
-          if (!result.ok) limited = result;
-        }
-        expect(limited, "the hourly limit was never reached").not.toBeNull();
-        expect(limited!.code).toBe("business_rule_violation");
-        expect(limited!.error).toMatch(/^Você atingiu o limite de sugestões por hora\. Tente novamente em \d+ minutos?\.$/);
-      }
-    });
   });
 
   // ------------------------------------------------------------ dashboard summary
@@ -1502,6 +1486,17 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     expect(summary.revenue.monthCents).toBeGreaterThanOrEqual(summary.revenue.todayCents);
     expect(summary.pendingOrderRequests).toBe(0);
     expect(summary.conversationsWithStaff).toBe(0);
+  });
+
+  // ------------------------------------------------------------ analytics: funnel by agent
+
+  it("the agent funnel answers for the requested period, empty while nobody has chatted, and rejects a period that is too long", async () => {
+    const funnel = parse<AgentFunnel>(agentFunnelSchema, await analytics.agentFunnel(tenantId(), { from: "2026-01-01", to: "2026-01-31" }));
+    expect([funnel.from, funnel.to]).toEqual(["2026-01-01", "2026-01-31"]);
+    expect(funnel.agents).toEqual([]);
+    expect(funnel.total.conversations).toBe(0);
+    parse<AgentFunnel>(agentFunnelSchema, await analytics.agentFunnel(tenantId()));
+    expect((await apiError(analytics.agentFunnel(tenantId(), { from: "2020-01-01", to: "2026-01-31" }))).status).toBe(400);
   });
 
   // ------------------------------------------------------------ carriers, shipment timeline, refunds

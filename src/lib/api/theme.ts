@@ -1,8 +1,5 @@
 import { apiFetch } from "./client";
-import type { StoreTheme, SuggestRequest, SuggestResponse, ThemePreview, ThemeResponse } from "./types";
-
-/** The model can take a while (reading the reference site + generating): allow up to two minutes. */
-const SUGGEST_TIMEOUT_MS = 120_000;
+import type { StoreTheme, ThemePreview, ThemeResponse } from "./types";
 
 export const theme = {
   get: (tenantId: string, storeId: string) => apiFetch<ThemeResponse>(`/stores/${storeId}/theme`, { tenantId }),
@@ -14,7 +11,4 @@ export const theme = {
   /** Signs a 30-minute token that lets the real storefront show an unsaved theme (`?preview=<token>`). */
   preview: (tenantId: string, storeId: string, value: StoreTheme) =>
     apiFetch<ThemePreview>(`/stores/${storeId}/theme/preview`, { method: "POST", tenantId, body: { theme: value } }),
-
-  suggest: (tenantId: string, storeId: string, input: SuggestRequest) =>
-    apiFetch<SuggestResponse>(`/stores/${storeId}/theme/suggest`, { method: "POST", tenantId, body: input, timeoutMs: SUGGEST_TIMEOUT_MS }),
 };

@@ -64,6 +64,14 @@ describe("actorDisplay", () => {
     expect(toAuditApiFilters({ actorType: "mcp" })).toMatchObject({ actorType: "mcp" });
   });
 
+  it("humanizes the customer privacy (LGPD) actions and the counts they record, linking to the customer", () => {
+    expect(actionLabel("customer.exported")).toBe("Dados pessoais do cliente exportados");
+    expect(actionLabel("customer.erased")).toBe("Dados pessoais do cliente removidos (LGPD)");
+    const summary = changeSummary({ orders: { after: 2 }, conversations: { after: 1 }, messages: { after: 14 }, orderRequests: { after: 0 } }, "customer");
+    expect(summary.rows.map((row) => [row.label, row.after])).toEqual([["Pedidos", "2"], ["Conversas", "1"], ["Mensagens", "14"], ["Pedidos sob consulta", "0"]]);
+    expect(entityHref({ entityType: "customer", entityId: U1, storeId: null, changes: null })).toBe(`/customers/${U1}`);
+  });
+
   it("humanizes the AI-access change and its field", () => {
     expect(actionLabel("tenant.ai_access_changed")).toBe("Acesso por IA alterado");
     expect(AUDIT_ACTION_GROUPS.some((group) => group.prefix === "tenant.ai_access")).toBe(true);
@@ -86,7 +94,7 @@ describe("entityHref", () => {
     expect(entityHref(log("shipment", U2, { changes: { orderId: { before: U1, after: U1 } } }))).toBe(`/orders/${U1}`);
     expect(entityHref(log("product", U1))).toBe(`/products/${U1}`);
     expect(entityHref(log("store", U1))).toBe(`/stores/${U1}`);
-    expect(entityHref(log("domain", U2, { storeId: U1 }))).toBe(`/stores/${U1}?tab=domains`);
+    expect(entityHref(log("domain", U2, { storeId: U1 }))).toBe(`/stores/${U1}?tab=appearance`);
     expect(entityHref(log("member", U1))).toBe("/team");
     expect(entityHref(log("subscription", null))).toBe("/settings/billing");
   });

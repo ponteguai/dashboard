@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ExternalLink, PackageSearch } from "lucide-react";
 import { StorePublicationRow } from "@/components/products/store-publication-row";
 import { DomainsPanel } from "@/components/stores/domains-panel";
+import { ExternalFrontendForm } from "@/components/stores/external-frontend-form";
 import { PaymentsPanel } from "@/components/stores/payments-panel";
 import { PublishExistingForm } from "@/components/stores/publish-existing-form";
 import { StoreSettingsForm } from "@/components/stores/store-settings-form";
@@ -10,29 +11,30 @@ import { StoreTestBanner, TestModeBadge } from "@/components/stores/test-mode-ba
 import { StatusBadge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { CurrentDesign } from "@/components/appearance/current-design";
-import { DesignStudio } from "@/components/appearance/design-studio";
+import { CustomFrontendCard } from "@/components/appearance/custom-frontend-card";
+import { ManualDesign } from "@/components/appearance/manual-design";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { TabNav, type TabItem } from "@/components/ui/tabs";
 import { isApiError } from "@/lib/api/errors";
 import { orNotFound } from "@/lib/api/load";
+import { agents, channels } from "@/lib/api/assistant";
+import { contactPhoneSuggestions } from "@/lib/domain/assistant";
 import { products } from "@/lib/api/products";
 import { stores } from "@/lib/api/stores";
 import { theme as themeApi } from "@/lib/api/theme";
 import type { CredentialStatus, Store } from "@/lib/api/types";
 import { getSession } from "@/lib/auth/session";
 import { firstParam, type SearchParams } from "@/lib/domain/pagination";
+import { mcpBaseFromEnv, storeMcpUrl } from "@/lib/domain/frontend-prompt";
 import { platformAddressLabel, previewBaseUrl, trackingUrlConfigFromEnv, withPreviewToken } from "@/lib/domain/urls";
 import { storeTestWarning } from "@/lib/domain/test-mode";
 import { uploadsConfigFromEnv } from "@/lib/domain/uploads";
 
 export const metadata: Metadata = { title: "Loja" };
 
-// The AI design studio (a Server Action posted from this page) waits up to 2 minutes for the model; Vercel reads this as the function's max duration
-export const maxDuration = 120;
-
-const TABS = ["settings", "appearance", "products", "domains", "payments"] as const;
+const TABS = ["settings", "appearance", "products", "payments"] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function StorePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SearchParams> }) {
@@ -54,7 +56,6 @@ export default async function StorePage({ params, searchParams }: { params: Prom
     { key: "settings", label: "Configurações", href: `/stores/${store.id}` },
     { key: "appearance", label: "Aparência", href: `/stores/${store.id}?tab=appearance` },
     { key: "products", label: "Produtos publicados", href: `/stores/${store.id}?tab=products` },
-    { key: "domains", label: "Domínios", href: `/stores/${store.id}?tab=domains` },
     ...(canManagePayments ? [{ key: "payments", label: "Pagamentos", href: `/stores/${store.id}?tab=payments` }] : []),
   ];
 
@@ -81,10 +82,9 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       {testLevel !== "none" ? <StoreTestBanner level={testLevel} paymentsHref={canManagePayments ? `/stores/${store.id}?tab=payments` : undefined} /> : null}
       <TabNav label="Seções da loja" items={tabs} active={tab === "payments" && !canManagePayments ? "settings" : tab} />
 
-      {tab === "settings" ? <StoreSettingsForm key={JSON.stringify(store)} store={store} readOnly={!session.can("stores:manage")} uploads={uploadsConfigFromEnv()} /> : null}
+      {tab === "settings" ? <Settings store={store} tenantId={tenantId} readOnly={!session.can("stores:manage")} /> : null}
       {tab === "products" ? <PublishedProducts storeId={store.id} tenantId={tenantId} canWrite={session.can("catalog:write")} /> : null}
       {tab === "appearance" ? <Appearance store={store} tenantId={tenantId} canManage={session.can("stores:manage")} /> : null}
-      {tab === "domains" ? <Domains store={store} tenantId={tenantId} canManage={session.can("stores:manage")} /> : null}
       {tab === "payments" ? (
         session.can("payments:manage") ? (
           <Payments storeId={store.id} tenantId={tenantId} />
@@ -95,6 +95,27 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         )
       ) : null}
     </>
+  );
+}
+
+async function Settings({ store, tenantId, readOnly }: { store: Store; tenantId: string; readOnly: boolean }) {
+  // The connected numbers are only a convenience for the contact phone: a failure to read them never blocks the form
+  const [channelResult, agentList] = await Promise.all([
+    readOnly ? [] : channels.list(tenantId).catch(() => null),
+    readOnly ? [] : agents.list(tenantId).catch(() => []),
+  ]);
+  const channelList = channelResult ?? [];
+  // Without the list (read-only user or a failed read) no warning is shown: it would be misleading
+  const hasConnectedChannel = readOnly || channelResult === null || channelList.some((channel) => channel.storeId === store.id && channel.status === "connected");
+  return (
+    <StoreSettingsForm
+      key={JSON.stringify(store)}
+      store={store}
+      readOnly={readOnly}
+      uploads={uploadsConfigFromEnv()}
+      phoneSuggestions={contactPhoneSuggestions(store.id, channelList, agentList)}
+      hasConnectedChannel={hasConnectedChannel}
+    />
   );
 }
 
@@ -112,7 +133,21 @@ async function storeTestLevel(store: Store, tenantId: string): Promise<"none" | 
 }
 
 async function Appearance({ store, tenantId, canManage }: { store: Store; tenantId: string; canManage: boolean }) {
-  const [themeData, domains] = await Promise.all([themeApi.get(tenantId, store.id), stores.listDomains(tenantId, store.id)]);
+  const domains = await stores.listDomains(tenantId, store.id);
+  const customFrontend = <CustomFrontendCard slug={store.slug} storeName={store.name} mcpUrl={storeMcpUrl(mcpBaseFromEnv(), store.slug)} externalFrontendUrl={store.externalFrontendUrl} />;
+  const externalFrontend = <ExternalFrontendForm store={store} readOnly={!canManage} domains={domains.map((domain) => domain.hostname)} />;
+
+  // A store with an external frontend is not displayed by the platform (and has no custom domain): its design, preview and editor have nothing to show
+  if (store.externalFrontendUrl) {
+    return (
+      <div className="space-y-6">
+        {customFrontend}
+        {externalFrontend}
+      </div>
+    );
+  }
+
+  const themeData = await themeApi.get(tenantId, store.id);
   const customDomain = domains.find((domain) => domain.status === "active")?.hostname ?? null;
   const base = previewBaseUrl({ storeSlug: store.slug, customDomain }, trackingUrlConfigFromEnv());
 
@@ -129,11 +164,19 @@ async function Appearance({ store, tenantId, canManage }: { store: Store; tenant
   return (
     <div className="space-y-6">
       <CurrentDesign key={previewUrl ?? "none"} storeId={store.id} theme={themeData.theme} configured={base !== null} previewUrl={previewUrl} canManage={canManage} />
+      <details open={domains.length > 0} className="rounded-lg border border-border bg-card">
+        <summary className="cursor-pointer px-5 py-4 text-base font-semibold">Domínio próprio{domains.length > 0 ? ` (${domains.length})` : ""}</summary>
+        <div className="px-5 pb-5">
+          <DomainsPanel storeId={store.id} domains={domains} canManage={canManage} platformAddress={platformAddressLabel(store.slug, trackingUrlConfigFromEnv())} />
+        </div>
+      </details>
       {canManage ? (
-        <DesignStudio storeId={store.id} aiEnabled={themeData.aiEnabled} savedTheme={themeData.theme} brandColor={store.primaryColor} storefrontBase={base} />
+        <ManualDesign storeId={store.id} savedTheme={themeData.theme} brandColor={store.primaryColor} storefrontBase={base} />
       ) : (
         <Alert tone="info">Somente proprietários e administradores podem alterar o design da loja.</Alert>
       )}
+      {customFrontend}
+      {externalFrontend}
     </div>
   );
 }
@@ -181,11 +224,6 @@ async function PublishedProducts({ storeId, tenantId, canWrite }: { storeId: str
       ) : null}
     </div>
   );
-}
-
-async function Domains({ store, tenantId, canManage }: { store: Store; tenantId: string; canManage: boolean }) {
-  const domains = await stores.listDomains(tenantId, store.id);
-  return <DomainsPanel storeId={store.id} domains={domains} canManage={canManage} platformAddress={platformAddressLabel(store.slug, trackingUrlConfigFromEnv())} />;
 }
 
 async function Payments({ storeId, tenantId }: { storeId: string; tenantId: string }) {

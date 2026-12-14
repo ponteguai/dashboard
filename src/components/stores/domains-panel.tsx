@@ -135,7 +135,17 @@ function DomainItem({ storeId, domain, canManage, nowMs }: { storeId: string; do
 
 const validate = validateWith(addDomainSchema);
 
-export function DomainsPanel({ storeId, domains, canManage, platformAddress = null }: { storeId: string; domains: StoreDomain[]; canManage: boolean; platformAddress?: string | null }) {
+export function DomainsPanel({
+  storeId,
+  domains,
+  canManage,
+  platformAddress = null,
+}: {
+  storeId: string;
+  domains: StoreDomain[];
+  canManage: boolean;
+  platformAddress?: string | null;
+}) {
   const action = useFormAction(addDomainAction, { resetOnSuccess: true });
   const form = useClientValidation(action, validate);
   const hostError = form.fieldError("hostname");

@@ -81,13 +81,38 @@ describe("friendlyError", () => {
     expect(translateApiMessage("something else entirely")).toBeNull();
   });
 
+  it("translates the customer privacy (LGPD) refusals, and does not mistake the customer's name for the company's", () => {
+    const message = (status: number, code: string, text: string) => friendlyError(make(status, code, text));
+    expect(message(400, "validation_error", "confirmName does not match the name of the customer")).toEqual({ message: "O nome digitado não é exatamente o nome do cliente." });
+    expect(message(400, "validation_error", "confirmName must be the exact name of the customer")).toEqual({ message: "O nome digitado não é exatamente o nome do cliente." });
+    expect(message(400, "validation_error", "confirmName does not match the tenant name").message).toMatch(/da empresa/);
+    expect(message(422, "business_rule_violation", "the customer has 1 order(s) in progress: complete or cancel them before erasing the data").message).toBe(
+      "Este cliente tem 1 pedido em andamento. Conclua ou cancele esse pedido antes de remover os dados.",
+    );
+    expect(message(422, "business_rule_violation", "the customer has 3 order(s) in progress: complete or cancel them before erasing the data").message).toBe(
+      "Este cliente tem 3 pedidos em andamento. Conclua ou cancele esses pedidos antes de remover os dados.",
+    );
+    expect(message(422, "business_rule_violation", "the personal data of this customer was already erased").message).toBe("Os dados pessoais deste cliente já foram removidos.");
+    expect(message(422, "business_rule_violation", "the personal data of this customer was erased: there is nothing to export").message).toMatch(/não há o que exportar/);
+    expect(message(422, "business_rule_violation", "the personal data of this customer was erased: it cannot be edited").message).toMatch(/não pode mais ser editado/);
+  });
+
   it("translates the plan limit messages of every limited resource, keeping the plan name and number", () => {
     const limit = (text: string) => friendlyError(make(402, "plan_limit_reached", text)).message;
     expect(limit("the Free plan allows 1 WhatsApp number: upgrade to connect more")).toBe("O plano Free permite 1 número de WhatsApp. Faça upgrade para ter mais.");
     expect(limit("the Pro plan allows 3 AI agents: upgrade to add more")).toBe("O plano Pro permite 3 agentes de IA. Faça upgrade para ter mais.");
     expect(limit("the Pro plan allows 2 team members: upgrade to add more")).toBe("O plano Pro permite 2 membros da equipe. Faça upgrade para ter mais.");
     expect(limit("the Free plan allows 1 store: upgrade to add more")).toBe("O plano Free permite 1 loja. Faça upgrade para ter mais.");
-    expect(limit("the Free plan allows 5 AI design runs per month: upgrade or wait for next month")).toBe("O plano Free permite 5 gerações de design com IA por mês. Faça upgrade ou aguarde o próximo mês.");
+  });
+
+  it("maps the API's theme paths to the editor's dotted keys with pt-BR text", () => {
+    expect(apiFieldErrors("theme.hero.headline: at most 80 characters")).toEqual({ "hero.headline": "use no máximo 80 caracteres." });
+    expect(apiFieldErrors("theme.palette.primary: must look like #1a2b3c")).toEqual({ "palette.primary": "use o formato #rrggbb (ex.: #1a2b3c)." });
+    expect(apiFieldErrors("theme.benefits.2.title: required")).toEqual({ "benefits.2.title": "campo obrigatório." });
+    expect(apiFieldErrors("theme.fontPair: Invalid option: expected one of")).toEqual({ fontPair: "valor não permitido." });
+    expect(apiFieldErrors("theme.(root): Unrecognized key")).toBeUndefined();
+    expect(apiFieldErrors("shippingAddress.postalCode must have 8 digits (CEP)")).toEqual({ postalCode: "CEP: informe os 8 dígitos." });
+    expect(friendlyError(make(400, "validation_error", "theme.hero.headline: at most 80 characters")).message).toBe("O design tem campos inválidos. Revise os campos destacados.");
   });
 });
 
@@ -140,6 +165,11 @@ describe("custom domain errors", () => {
       expect(apiFieldErrors(text)?.hostname, text).toBeTruthy();
     }
     expect(apiFieldErrors("a store can have at most 5 domains")).toBeUndefined();
+  });
+
+  it("422 when a store mixes an external frontend and a custom domain, in either direction", () => {
+    expect(domainMessage(422, "business_rule_violation", "a store with an external frontend cannot have a custom domain: remove its external frontend address first")).toMatch(/front externo.*Esvazie o endereço da loja/);
+    expect(domainMessage(422, "business_rule_violation", "a store with a custom domain cannot have an external frontend: remove its custom domains first")).toMatch(/domínio personalizado.*Remova os domínios/);
   });
 
   it("429 from the domain provider says how long to wait; 409 is a duplicate; 502 does not leak provider details", () => {

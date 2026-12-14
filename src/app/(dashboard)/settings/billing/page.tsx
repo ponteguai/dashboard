@@ -9,11 +9,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { TabNav, type TabItem } from "@/components/ui/tabs";
 import { billing } from "@/lib/api/billing";
 import type { FeePeriod, PlanView } from "@/lib/api/types";
 import { getSession } from "@/lib/auth/session";
 import { canOpenPortal, canStartCheckout, FEE_KIND, feePercent, formatLimit, hasActiveSubscription, monthlyResetText, parseCheckoutReturn, PLAN_RESOURCES } from "@/lib/domain/billing";
-import type { SearchParams } from "@/lib/domain/pagination";
+import { firstParam, type SearchParams } from "@/lib/domain/pagination";
 import { grantedPlanText } from "@/lib/domain/plan-grants";
 import { isTenantSuspended } from "@/lib/domain/suspension";
 import { formatDate } from "@/lib/format/date";
@@ -88,15 +89,24 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const checkoutReturn = parseCheckoutReturn((await searchParams).checkout);
+  const params = await searchParams;
+  const checkoutReturn = parseCheckoutReturn(params.checkout);
   const tenantId = session.tenant.tenantId;
   const overview = await billing.overview(tenantId);
+  // The fee tab only exists while billing is on
+  const requestedTab = firstParam(params.tab);
+  const tab: "plan" | "usage" | "fees" = requestedTab === "usage" ? "usage" : overview.enabled && requestedTab === "fees" ? "fees" : "plan";
   // A suspended tenant may still open this page (GET /billing) but the fee history is closed to it: show the rest
-  const fees = overview.enabled ? await billing.fees(tenantId, 50).catch((error: unknown) => (isTenantSuspended(error) ? [] : Promise.reject(error))) : [];
+  const fees = tab === "fees" ? await billing.fees(tenantId, 50).catch((error: unknown) => (isTenantSuspended(error) ? [] : Promise.reject(error))) : [];
 
   const { subscription, currentPlan, upcomingFee } = overview;
   const active = hasActiveSubscription(subscription);
   const granted = overview.planSource === "grant";
+  const tabs: TabItem[] = [
+    { key: "plan", label: "Plano", href: "/settings/billing" },
+    { key: "usage", label: "Uso", href: "/settings/billing?tab=usage" },
+    ...(overview.enabled ? [{ key: "fees", label: "Taxas", href: "/settings/billing?tab=fees" }] : []),
+  ];
 
   return (
     <>
@@ -106,16 +116,19 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         actions={canOpenPortal(overview) ? <PortalButton /> : null}
       />
 
+      <TabNav label="Seções da assinatura" items={tabs} active={tab} />
+
       <div className="space-y-6">
         {checkoutReturn ? <CheckoutReturnBanner result={checkoutReturn} /> : null}
 
         {!overview.enabled ? (
           <Alert tone="info" title="Cobrança não ativada nesta plataforma">
-            Não há planos pagos, taxa sobre faturamento nem cobrança por assinatura. Os limites abaixo são os do plano padrão.
+            Não há planos pagos, taxa sobre faturamento nem cobrança por assinatura. Os limites (aba “Uso”) são os do plano padrão.
           </Alert>
         ) : null}
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        {tab === "plan" ? (
+          <>
           <Card>
             <CardHeader>
               <CardTitle>Seu plano</CardTitle>
@@ -163,6 +176,18 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             </CardContent>
           </Card>
 
+        <section aria-labelledby="planos" className="space-y-3">
+          <h2 id="planos" className="text-lg font-semibold">
+            Planos
+          </h2>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {overview.plans.map((plan) => (
+              <PlanCard key={plan.key} plan={plan} current={plan.key === currentPlan.key} granted={granted} overview={overview} />
+            ))}
+          </div>
+        </section>
+          </>
+        ) : tab === "usage" ? (
           <Card>
             <CardHeader className="sm:flex-col sm:items-start">
               <CardTitle>Uso do plano</CardTitle>
@@ -176,15 +201,14 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   used={overview.usage[resource.usageKey]}
                   limit={currentPlan.limits[resource.limitKey]}
                   fullText={resource.fullText}
-                  upgradeHref="#planos"
+                  upgradeHref="/settings/billing#planos"
                   hint={[resource.hint, resource.monthly ? monthlyResetText(overview.monthlyPeriod.end) : undefined].filter(Boolean).join(" ") || undefined}
                 />
               ))}
             </CardContent>
           </Card>
-        </div>
-
-        {overview.enabled ? (
+        ) : (
+          <>
           <Card>
             <CardHeader className="sm:flex-col sm:items-start">
               <CardTitle>Taxa acumulada até agora</CardTitle>
@@ -220,20 +244,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               </p>
             </CardContent>
           </Card>
-        ) : null}
 
-        <section aria-labelledby="planos" className="space-y-3">
-          <h2 id="planos" className="text-lg font-semibold">
-            Planos
-          </h2>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {overview.plans.map((plan) => (
-              <PlanCard key={plan.key} plan={plan} current={plan.key === currentPlan.key} granted={granted} overview={overview} />
-            ))}
-          </div>
-        </section>
-
-        {overview.enabled ? (
           <Card>
             <CardHeader>
               <CardTitle>Histórico de taxas</CardTitle>
@@ -246,7 +257,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               empty={<EmptyState title="Nenhuma taxa cobrada ainda" description="Cada renovação da assinatura gera uma linha aqui, com o faturamento usado no cálculo." />}
             />
           </Card>
-        ) : null}
+          </>
+        )}
       </div>
     </>
   );

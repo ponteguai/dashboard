@@ -169,7 +169,7 @@ export interface ProductOption {
 export async function searchCustomersAction(query: string): Promise<CustomerOption[]> {
   const result = await withTenant("read", async ({ tenantId }) => {
     const { items: list } = await customers.list(tenantId, { q: query.trim().slice(0, 100), limit: 8 });
-    return ok({ list: list.map(({ id, name, kind, email, phone }) => ({ id, name, kind, email, phone })) });
+    return ok({ list: list.filter((customer) => !customer.erasedAt).map(({ id, name, kind, email, phone }) => ({ id, name, kind, email, phone })) });
   });
   return result.ok ? result.list : [];
 }

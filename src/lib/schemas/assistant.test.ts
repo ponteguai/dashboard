@@ -86,8 +86,9 @@ describe("staffMessageSchema", () => {
 });
 
 describe("order request approval", () => {
-  it("parses one price per line in centavos", () => {
-    expect(parseForm(approveOrderRequestSchema, form({ requestId: U1, unitPricesCents: "[1500,0,99900]" }))).toEqual({ success: true, data: { requestId: U1, unitPricesCents: [1500, 0, 99900] } });
+  it("parses one price per line in centavos, and the box that sends the quote to the customer (absent = off)", () => {
+    expect(parseForm(approveOrderRequestSchema, form({ requestId: U1, unitPricesCents: "[1500,0,99900]" }))).toEqual({ success: true, data: { requestId: U1, notifyCustomer: false, unitPricesCents: [1500, 0, 99900] } });
+    expect(parseForm(approveOrderRequestSchema, form({ requestId: U1, notifyCustomer: "on", unitPricesCents: "[1500]" }))).toEqual({ success: true, data: { requestId: U1, notifyCustomer: true, unitPricesCents: [1500] } });
   });
 
   it("rejects empty, negative, fractional or non-numeric prices", () => {

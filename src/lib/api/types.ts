@@ -347,7 +347,53 @@ export interface Customer {
   phone: string | null;
   email: string | null;
   kind: CustomerKind;
+  /** Set once the personal data was erased (LGPD): the customer is then "Cliente removido" and read-only. */
+  erasedAt: string | null;
   createdAt: string;
+}
+
+/** `GET /customers/:id/export` (LGPD): everything held about the customer. Served as a file, never rendered. */
+export interface CustomerDataExport {
+  generatedAt: string;
+  customer: { id: string; name: string; phone: string | null; email: string | null; kind: string; createdAt: string };
+  orders: Array<{
+    id: string;
+    storeId: string;
+    status: string;
+    isTest: boolean;
+    totalCents: number;
+    refundedCents: number;
+    notes: string | null;
+    shippingAddress: unknown;
+    createdAt: string;
+    paidAt: string | null;
+    items: Array<{ description: string; quantity: number; unitPriceCents: number }>;
+    shipments: Array<{
+      carrier: string | null;
+      trackingCode: string | null;
+      status: string;
+      estimatedDeliveryDate: string | null;
+      contactName: string | null;
+      contactPhone: string | null;
+      notes: string | null;
+      events: Array<{ occurredAt: string; status: string | null; description: string; location: string | null }>;
+    }>;
+    payments: Array<{ provider: string; status: string; amountCents: number; createdAt: string }>;
+    refunds: Array<{ status: string; amountCents: number; reason: string; createdAt: string }>;
+  }>;
+  orderRequests: Array<{ createdAt: string; status: string; contactName: string | null; items: unknown; notes: string | null }>;
+  conversations: Array<{
+    startedAt: string;
+    contactName: string | null;
+    messages: Array<{ at: string; direction: "in" | "out"; sender: "contact" | "agent" | "staff"; text: string }>;
+  }>;
+}
+
+/** `POST /customers/:id/erase`: what was erased (counts). Orders and payments stay, anonymized. */
+export interface CustomerErasure {
+  customerId: string;
+  erasedAt: string;
+  erased: { orders: number; shipments: number; orderRequests: number; conversations: number; messages: number };
 }
 
 export interface CreateCustomerInput {
@@ -379,11 +425,22 @@ export interface Store {
   primaryColor: string | null;
   contactEmail: string | null;
   contactPhone: string | null;
+  externalFrontendUrl: string | null;
   allowedOrigins: string[];
   /** E-mail the buyer when a shipment changes status (posted, delivered, failed). Defaults to true. */
   notifyBuyersOnShipment: boolean;
   /** E-mail the buyer when a refund of their order succeeds. Defaults to true. */
   notifyBuyersOnRefund: boolean;
+  /** WhatsApp the buyer when they place an order. Defaults to false. */
+  notifyBuyersWhatsappOnOrder: boolean;
+  /** WhatsApp the buyer when a shipment is posted, delivered or has a problem. Defaults to false. */
+  notifyBuyersWhatsappOnShipment: boolean;
+  /** WhatsApp the buyer when a refund of their order succeeds. Defaults to false. */
+  notifyBuyersWhatsappOnRefund: boolean;
+  /** WhatsApp reminders about an unpaid order (about 2 hours and 1 day after it was placed, while the payment link is valid). Defaults to false. */
+  notifyBuyersWhatsappOnUnpaid: boolean;
+  /** Staff number (not the channel's own) that gets a WhatsApp message when an agent hands a conversation to a person. Private; `null` = none. */
+  handoffAlertPhone: string | null;
   /** `test`: the gateway key is a sandbox key, so new orders are test orders. `none`: no gateway credentials yet. */
   paymentsMode: PaymentsMode;
   createdAt: string;
@@ -398,9 +455,15 @@ export interface UpdateStoreInput {
   primaryColor?: string | null;
   contactEmail?: string | null;
   contactPhone?: string | null;
+  externalFrontendUrl?: string | null;
   allowedOrigins?: string[];
   notifyBuyersOnShipment?: boolean;
   notifyBuyersOnRefund?: boolean;
+  notifyBuyersWhatsappOnOrder?: boolean;
+  notifyBuyersWhatsappOnShipment?: boolean;
+  notifyBuyersWhatsappOnRefund?: boolean;
+  notifyBuyersWhatsappOnUnpaid?: boolean;
+  handoffAlertPhone?: string | null;
 }
 
 export interface AdminStoreProduct {
@@ -483,8 +546,6 @@ export interface StoreTheme {
 
 export interface ThemeResponse {
   theme: StoreTheme | null;
-  /** Whether the platform has an AI model configured. */
-  aiEnabled: boolean;
 }
 
 export interface ThemePreview {
@@ -493,28 +554,6 @@ export interface ThemePreview {
   expiresAt: string;
   theme: StoreTheme;
   slug: string;
-}
-
-export interface DesignSuggestion {
-  name: string;
-  rationale: string;
-  theme: StoreTheme;
-  previewToken: string;
-}
-
-export interface SuggestRequest {
-  prompt?: string;
-  /** `data:image/(png|jpeg|webp);base64,...`, at most 3, 1.5 MB each. */
-  images?: string[];
-  referenceUrl?: string;
-  count?: number;
-}
-
-export interface SuggestResponse {
-  suggestions: DesignSuggestion[];
-  expiresAt: string;
-  /** What could not be read from the reference, etc. */
-  notes: string[];
 }
 
 // ---- Dashboard
@@ -531,6 +570,50 @@ export interface DashboardSummary {
   revenue: { todayCents: number; monthCents: number; previousMonthCents: number };
   pendingOrderRequests: number;
   conversationsWithStaff: number;
+}
+
+// ---- Analytics
+
+/** Funnel counters of the conversations started in the period (see the API's `AgentFunnel`). */
+export interface AgentFunnelCounts {
+  /** Conversations started in the period. */
+  conversations: number;
+  /** ...in which the agent sent at least one message. */
+  answered: number;
+  /** ...with a person now, or in which staff wrote at least once. Not a subset of `answered`. */
+  handedOff: number;
+  /** Custom order requests (any status) raised in those conversations. */
+  customRequests: number;
+  /** ...of which staff approved. */
+  quotesApproved: number;
+  /** Orders linked to those conversations: the agent's and approved quotes, never test or cancelled ones. */
+  orders: number;
+  paidOrders: number;
+  /** Paid orders minus refunds. */
+  revenueCents: number;
+  refundedCents: number;
+  /** Messages the agent sent in the period, whenever the conversation started. */
+  aiReplies: number;
+}
+
+export interface AgentFunnelRow extends AgentFunnelCounts {
+  /** `null`: conversations of channels without an agent. */
+  agentId: string | null;
+  name: string;
+}
+
+export interface AgentFunnel {
+  /** `YYYY-MM-DD`, both ends included. */
+  from: string;
+  to: string;
+  agents: AgentFunnelRow[];
+  total: AgentFunnelCounts;
+}
+
+export interface AgentFunnelParams {
+  from?: string;
+  to?: string;
+  storeId?: string;
 }
 
 // ---- Team
@@ -584,11 +667,9 @@ export interface PlanLimits {
   agents: number | null;
   /** Messages the AI agents send per calendar month (Brazil, UTC-3). */
   aiRepliesPerMonth: number | null;
-  /** Successful AI design-studio generations per calendar month. */
-  designRunsPerMonth: number | null;
 }
 
-/** What is in use against the plan; `aiReplies` and `designRuns` are counted in the current month. */
+/** What is in use against the plan; `aiReplies` is counted in the current month. */
 export interface PlanUsage {
   stores: number;
   /** Includes pending invitations (they hold a seat). */
@@ -596,7 +677,6 @@ export interface PlanUsage {
   channels: number;
   agents: number;
   aiReplies: number;
-  designRuns: number;
 }
 
 export interface PlanView {
@@ -626,7 +706,7 @@ export interface BillingOverview {
     cancelAtPeriodEnd: boolean;
   } | null;
   usage: PlanUsage;
-  /** The calendar month in Brazil that the monthly counters (`aiReplies`, `designRuns`) belong to. */
+  /** The calendar month in Brazil that the monthly counter (`aiReplies`) belongs to. */
   monthlyPeriod: { start: string; end: string };
   upcomingFee: {
     periodStart: string;
@@ -730,6 +810,12 @@ export interface ChatMessage {
 }
 
 export type OrderRequestStatus = "pending" | "approved" | "rejected";
+
+/** What happened to the WhatsApp message that carries the quote to the customer when a request is approved. */
+export type QuoteNotice = "sent" | "no_channel" | "failed" | "skipped";
+
+/** `POST /order-requests/:id/approve`: the new order plus the outcome of the quote sent to the customer. */
+export type ApprovedOrder = Order & { customerNotification: QuoteNotice };
 
 export interface OrderRequestItem {
   description: string;
@@ -939,7 +1025,6 @@ export interface AdminAiUsageRow {
   /** The company's plan today (also for past months). */
   plan: { key: string; name: string };
   aiReplies: { used: number; limit: number | null; percentUsed: number | null };
-  designRuns: { used: number; limit: number | null; percentUsed: number | null };
   aiJobs: { dead: number; failed: number };
   /** An estimate from assumed unit costs, not a provider bill. */
   estimatedCostCents: number;
@@ -950,8 +1035,8 @@ export interface AdminAiUsage {
   month: string;
   periodStart: string;
   periodEnd: string;
-  unitCostCents: { aiReply: number; designRun: number };
-  totals: { tenants: number; aiReplies: number; designRuns: number; aiJobsDead: number; aiJobsFailed: number; estimatedCostCents: number };
+  unitCostCents: { aiReply: number };
+  totals: { tenants: number; aiReplies: number; aiJobsDead: number; aiJobsFailed: number; estimatedCostCents: number };
   items: AdminAiUsageRow[];
 }
 
@@ -1073,7 +1158,7 @@ export interface CreatePlanInput {
   stripePriceId?: string;
 }
 
-/** `PATCH /v1/admin/billing/plans/:id` (`limits` replaces all six; the key never changes). */
+/** `PATCH /v1/admin/billing/plans/:id` (`limits` replaces all five; the key never changes). */
 export interface UpdatePlanInput {
   name?: string;
   description?: string | null;
@@ -1199,7 +1284,7 @@ export interface AdminAnnouncementPreview {
 export type PlatformHealthStatus = "ok" | "degraded" | "down";
 export type IntegrationState = "ok" | "failing" | "down" | "disabled" | "unknown";
 export type IntegrationName = "database" | "redis" | "llm" | "design_llm" | "evolution" | "email" | "stripe" | "storage" | "vercel_domains" | "clerk" | "sentry" | "mcp_server";
-export type HealthReasonCode = "database_unreachable" | "migrations_pending" | "signals_unavailable" | "redis_unreachable" | "integration_failing" | "mcp_unreachable" | "ai_jobs_dead";
+export type HealthReasonCode = "database_unreachable" | "migrations_pending" | "signals_unavailable" | "redis_unreachable" | "integration_failing" | "mcp_unreachable" | "ai_jobs_dead" | "ai_queue_backlog";
 
 /** One integration: configuration facts (never secrets) and what the API process that answered saw since it started. */
 export interface AdminIntegrationHealth {
@@ -1225,7 +1310,7 @@ export interface AdminHealth {
   migrations: { applied: number; available: number; pending: string[] } | null;
   mcpServer: { configured: boolean; reachable: boolean | null; version: string | null };
   integrations: AdminIntegrationHealth[];
-  aiJobs: { dead24h: number; failed24h: number; retrying: number; latestError: { message: string; at: string } | null } | null;
+  aiJobs: { dead24h: number; failed24h: number; retrying: number; overdue: number; oldestOverdueSeconds: number | null; latestError: { message: string; at: string } | null } | null;
   domains: { failed: number } | null;
   feePeriodsOverdue: number | null;
 }

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { Switch } from "@/components/ui/switch";
 import { useFormAction } from "@/hooks/use-form-action";
 import { useRunAction } from "@/hooks/use-run-action";
 import type { OrderRequestItem } from "@/lib/api/types";
@@ -87,6 +88,15 @@ export function ApproveRequestForm({ requestId, items }: { requestId: string; it
         ) : null}
       </fieldset>
       {hasZero ? <Alert tone="warning">Itens com preço zero não podem ser cobrados por link de pagamento. Marque o pedido como pago manualmente depois, se for o caso.</Alert> : null}
+      <label className="flex items-start gap-3">
+        <Switch name="notifyCustomer" defaultChecked aria-describedby={`notify-quote-${requestId}`} className="mt-0.5" />
+        <span className="text-sm">
+          <span className="block font-medium">Enviar a cotação ao cliente por WhatsApp</span>
+          <span id={`notify-quote-${requestId}`} className="text-muted-foreground">
+            O cliente recebe os itens, o total e, se a loja tem Pagar.me configurado, o link de pagamento, pelo canal de WhatsApp da loja.
+          </span>
+        </span>
+      </label>
       <FormError state={form.state} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm">

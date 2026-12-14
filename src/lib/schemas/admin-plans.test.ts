@@ -18,14 +18,13 @@ const limitsForm = {
   limit_agents: "0",
   unlimited_aiRepliesPerMonth: "on",
   limit_aiRepliesPerMonth: "50",
-  limit_designRunsPerMonth: "20",
 };
 
 describe("planLimitsFormSchema", () => {
-  it("always produces the six limits; Ilimitado wins over a typed number", () => {
+  it("always produces the five limits; Ilimitado wins over a typed number", () => {
     expect(parseForm(planLimitsFormSchema, form(limitsForm))).toEqual({
       success: true,
-      data: { stores: 3, members: 1000, channels: null, agents: 0, aiRepliesPerMonth: null, designRunsPerMonth: 20 },
+      data: { stores: 3, members: 1000, channels: null, agents: 0, aiRepliesPerMonth: null },
     });
   });
 
@@ -33,7 +32,7 @@ describe("planLimitsFormSchema", () => {
     const parsed = parseForm(planLimitsFormSchema, form({ limit_stores: "-1", limit_members: "2" }));
     expect(parsed.success).toBe(false);
     if (!parsed.success) {
-      expect(Object.keys(parsed.failure.fieldErrors ?? {}).sort()).toEqual(["limit_agents", "limit_aiRepliesPerMonth", "limit_channels", "limit_designRunsPerMonth", "limit_stores"]);
+      expect(Object.keys(parsed.failure.fieldErrors ?? {}).sort()).toEqual(["limit_agents", "limit_aiRepliesPerMonth", "limit_channels", "limit_stores"]);
       expect(parsed.failure.fieldErrors?.limit_channels).toBe("Números de WhatsApp: informe um número ou marque «Ilimitado».");
     }
   });

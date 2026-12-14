@@ -27,6 +27,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "product.updated": "Produto atualizado",
   "customer.created": "Cliente criado",
   "customer.updated": "Cliente atualizado",
+  "customer.exported": "Dados pessoais do cliente exportados",
+  "customer.erased": "Dados pessoais do cliente removidos (LGPD)",
   "order.created": "Pedido criado",
   "order.updated": "Pedido atualizado",
   "order.marked_paid": "Pedido marcado como pago",
@@ -166,7 +168,7 @@ export function entityHref(log: Pick<AuditLog, "entityType" | "entityId" | "stor
     case "store_product":
       return isUuid(log.storeId) ? `/stores/${log.storeId}?tab=products` : null;
     case "domain":
-      return isUuid(log.storeId) ? `/stores/${log.storeId}?tab=domains` : null;
+      return isUuid(log.storeId) ? `/stores/${log.storeId}?tab=appearance` : null;
     case "gateway_credentials":
       return isUuid(log.storeId) ? `/stores/${log.storeId}?tab=payments` : null;
     case "agent":
@@ -204,9 +206,15 @@ const FIELD_LABELS: Record<string, string> = {
   description: "Descrição",
   primaryColor: "Cor principal",
   logoUrl: "Logo",
-  allowedOrigins: "Origens permitidas",
+  externalFrontendUrl: "Endereço da loja (front externo)",
+  allowedOrigins: "Origens também permitidas",
   notifyBuyersOnShipment: "Avisar comprador sobre envios",
   notifyBuyersOnRefund: "Avisar comprador sobre reembolsos",
+  notifyBuyersWhatsappOnOrder: "Avisar comprador por WhatsApp sobre pedidos",
+  notifyBuyersWhatsappOnShipment: "Avisar comprador por WhatsApp sobre envios",
+  notifyBuyersWhatsappOnRefund: "Avisar comprador por WhatsApp sobre reembolsos",
+  notifyBuyersWhatsappOnUnpaid: "Lembrar comprador por WhatsApp sobre pedido não pago",
+  handoffAlertPhone: "Número para avisos da equipe",
   published: "Publicado",
   themeVersion: "Versão do design",
   productId: "Produto",
@@ -254,6 +262,10 @@ const FIELD_LABELS: Record<string, string> = {
   contactName: "Nome do contato",
   shippingAddress: "Endereço de entrega",
   notes: "Observações",
+  orders: "Pedidos",
+  conversations: "Conversas",
+  messages: "Mensagens",
+  orderRequests: "Pedidos sob consulta",
   email: "E-mail",
   phone: "Telefone",
   temperature: "Temperatura",

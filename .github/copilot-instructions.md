@@ -1,6 +1,6 @@
 # Ponteguai Dashboard — Copilot instructions
 
-`ponteguai-dashboard` is the multi-tenant back office for Brazilian buyers who purchase in Paraguay and resell/ship in Brazil: catalog, orders with several shipments each, stores, payments (the tenant's own Pagar.me keys), custom domains, team, subscription (Stripe), WhatsApp agents, AI design, audit log and the platform-owner back-office. Next.js 16 (App Router) · React 19 · Clerk · Tailwind 4 · strict TypeScript · zod · vitest. The **API (`ponteguai-api`) is read-only for this project**: its contract comes from the API's OpenAPI, never from changing the API here.
+`ponteguai-dashboard` is the multi-tenant back office for Brazilian buyers who purchase in Paraguay and resell/ship in Brazil: catalog, orders with several shipments each, stores, payments (the tenant's own Pagar.me keys), custom domains, team, subscription (Stripe), WhatsApp agents, custom storefront prompt (MCP), audit log and the platform-owner back-office. Next.js 16 (App Router) · React 19 · Clerk · Tailwind 4 · strict TypeScript · zod · vitest. The **API (`ponteguai-api`) is read-only for this project**: its contract comes from the API's OpenAPI, never from changing the API here.
 
 Read the [README](../README.md) (in pt-BR) before larger changes.
 

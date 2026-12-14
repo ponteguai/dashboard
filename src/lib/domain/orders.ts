@@ -1,4 +1,4 @@
-import type { Order, OrderItem, Shipment, ShipmentStatus } from "@/lib/api/types";
+import type { Order, OrderItem, OrderStatus, Shipment, ShipmentStatus } from "@/lib/api/types";
 
 /** Same state machine as the API (`Order.updateShipment`). */
 export const SHIPMENT_TRANSITIONS: Record<ShipmentStatus, readonly ShipmentStatus[]> = {
@@ -115,4 +115,11 @@ export function unitPriceFor(
   kind: "retail" | "wholesale",
 ): number {
   return kind === "wholesale" && product.wholesalePriceCents !== null ? product.wholesalePriceCents : product.retailPriceCents;
+}
+
+/** Orders that still need the customer's contact data; the API refuses to erase a customer who has any (`OPEN_ORDER_STATUSES`). */
+export const OPEN_ORDER_STATUSES: readonly OrderStatus[] = ["pending_payment", "paid", "in_fulfillment"];
+
+export function countOpenOrders(orders: ReadonlyArray<{ status: OrderStatus }>): number {
+  return orders.filter((order) => OPEN_ORDER_STATUSES.includes(order.status)).length;
 }

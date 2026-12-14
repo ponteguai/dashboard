@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Store } from "lucide-react";
+import { LegalLinks } from "./legal-links";
 
 /** Centered card layout for sign-in, sign-up, onboarding and invitation pages. */
 export function AuthShell({ children }: { children: React.ReactNode }) {
@@ -12,6 +13,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         <span className="text-lg font-semibold tracking-tight">Ponteguai</span>
       </div>
       {children}
+      <LegalLinks />
     </main>
   );
 }

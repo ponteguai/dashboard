@@ -5,6 +5,7 @@ import {
   canAddShipment,
   canCancelOrder,
   canMarkPaid,
+  countOpenOrders,
   isShipmentFinal,
   itemAllocations,
   orderTotal,
@@ -128,5 +129,12 @@ describe("pricing", () => {
     expect(unitPriceFor(product, "wholesale")).toBe(800);
     expect(unitPriceFor(product, "retail")).toBe(1000);
     expect(unitPriceFor({ retailPriceCents: 1000, wholesalePriceCents: null }, "wholesale")).toBe(1000);
+  });
+
+  it("counts the orders that block erasing a customer's data (pending payment, paid, in fulfillment)", () => {
+    const statuses = ["pending_payment", "paid", "in_fulfillment", "completed", "cancelled"] as const;
+    expect(countOpenOrders(statuses.map((status) => ({ status })))).toBe(3);
+    expect(countOpenOrders([{ status: "completed" }, { status: "cancelled" }])).toBe(0);
+    expect(countOpenOrders([])).toBe(0);
   });
 });

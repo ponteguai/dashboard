@@ -21,6 +21,13 @@ describe("can", () => {
     expect(can("operator", "channels:manage")).toBe(false);
   });
 
+  it("lets only owners and admins export and erase a customer's personal data (privacy:manage)", () => {
+    expect(can("owner", "privacy:manage")).toBe(true);
+    expect(can("admin", "privacy:manage")).toBe(true);
+    expect(can("operator", "privacy:manage")).toBe(false);
+    expect(can("support", "privacy:manage")).toBe(false);
+  });
+
   it("limits support to reading, shipments and conversations", () => {
     expect(permissionsOf("support")).toEqual(["read", "shipments:write", "conversations:write"]);
   });
@@ -51,7 +58,7 @@ describe("navigation", () => {
 
   it("shows every section to an owner", () => {
     expect(hrefs("owner")).toEqual([
-      "/", "/orders", "/products", "/customers", "/stores", "/channels", "/agents", "/conversations",       "/order-requests", "/team", "/activity", "/settings/billing", "/settings/ai-access",
+      "/", "/orders", "/products", "/customers", "/stores", "/analytics", "/channels", "/agents", "/conversations",       "/order-requests", "/team", "/activity", "/settings/billing", "/settings/ai-access",
     ]);
   });
 
@@ -65,6 +72,10 @@ describe("navigation", () => {
       expect(all, role).not.toContain("/settings/ai-access");
       expect(all, role).not.toContain("/settings/connect-ai");
     }
+  });
+
+  it("shows the analytics page to every role (it only needs `read`)", () => {
+    for (const role of ["owner", "admin", "operator", "support"] as const) expect(hrefs(role), role).toContain("/analytics");
   });
 
   it("shows the activity log only to roles with audit:read, and hides refunds from operators and support", () => {

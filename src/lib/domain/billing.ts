@@ -79,15 +79,6 @@ export const PLAN_RESOURCES: readonly PlanResource[] = [
     fullText: "Limite do mês atingido: novas conversas passam para uma pessoa da equipe até o limite renovar.",
     hint: "Mensagens enviadas pelos agentes de IA no mês corrente.",
   },
-  {
-    usageKey: "designRuns",
-    limitKey: "designRunsPerMonth",
-    label: "Gerações de design com IA no mês",
-    planLabel: "Gerações de design com IA por mês",
-    monthly: true,
-    fullText: "Limite do mês atingido: não é possível gerar novos designs com IA até o limite renovar.",
-    hint: "Só contam as gerações concluídas com sucesso.",
-  },
 ];
 
 /** `Renova em 01/01/2027`: when the monthly counters start over (`monthlyPeriod.end`). */

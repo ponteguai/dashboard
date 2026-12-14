@@ -33,7 +33,7 @@ export const TOOL_INFO: Record<AgentTool, ToolInfo> = {
   },
   request_custom_order: {
     label: "Registrar pedido sob consulta",
-    description: "Para itens fora do catálogo: registra o pedido e a equipe confirma disponibilidade e preço na tela Pedidos sob consulta.",
+    description: "Para itens fora do catálogo: cria o pedido sob consulta e o agente pede ao cliente que aguarde a cotação. Você define disponibilidade e preço na tela Pedidos sob consulta.",
   },
   handoff_to_human: {
     label: "Passar para a equipe",
@@ -102,6 +102,34 @@ export function formatPhone(phone: string): string {
   return digits ? `+${digits}` : phone;
 }
 
+export interface PhoneSuggestion {
+  /** Readable number (`+55 45 99999-0000`), the value that fills the field. */
+  phone: string;
+  /** Where it comes from: the channel and, when it has one, its agent. */
+  label: string;
+}
+
+/**
+ * Numbers of the store's connected WhatsApp channels, to offer as the store's contact phone: one per number (the first
+ * channel wins), each with the channel name and the agent that answers on it.
+ */
+export function contactPhoneSuggestions(
+  storeId: string,
+  channels: ReadonlyArray<{ storeId: string; name: string; status: ChannelStatus; phoneNumber: string | null; agentId: string | null }>,
+  agents: ReadonlyArray<{ id: string; name: string }>,
+): PhoneSuggestion[] {
+  const seen = new Set<string>();
+  const suggestions: PhoneSuggestion[] = [];
+  for (const channel of channels) {
+    const digits = channel.phoneNumber?.replace(/\D/g, "") ?? "";
+    if (channel.storeId !== storeId || channel.status !== "connected" || digits.length < 8 || seen.has(digits)) continue;
+    seen.add(digits);
+    const agent = agents.find((candidate) => candidate.id === channel.agentId)?.name;
+    suggestions.push({ phone: formatPhone(digits), label: agent ? `${channel.name} · agente ${agent}` : channel.name });
+  }
+  return suggestions;
+}
+
 /** Contact label: name and phone, or just the phone. */
 export function contactLabel(contact: { contactName: string | null; contactPhone: string }): string {
   return contact.contactName?.trim() || formatPhone(contact.contactPhone);
@@ -152,6 +180,7 @@ export function toolsSummary(tools: readonly AgentTool[]): string {
  */
 export const AGENT_PROMPT_TEMPLATE = `Tom de voz
 - Seja cordial e direto, com linguagem simples. Trate o cliente por "você".
+- Fale sempre em primeira pessoa ("eu", "vou verificar"), como o atendente da loja, sem se referir à "equipe".
 - Use no máximo um emoji por mensagem.
 
 Sobre a loja
@@ -159,7 +188,7 @@ Sobre a loja
 
 Horário de atendimento
 - [Ex.: segunda a sexta, das 9h às 18h; sábado, das 9h às 13h.]
-- Fora desse horário, avise que a equipe responde no próximo horário de atendimento.
+- Fora desse horário, avise que você responde no próximo horário de atendimento.
 
 Pagamento
 - [Ex.: Pix, cartão de crédito em até 3x sem juros e boleto.]

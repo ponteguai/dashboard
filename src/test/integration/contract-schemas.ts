@@ -29,9 +29,15 @@ export const storeSchema = z.object({
   primaryColor: nullableString,
   contactEmail: nullableString,
   contactPhone: nullableString,
+  externalFrontendUrl: z.string().nullable(),
   allowedOrigins: z.array(z.string()),
   notifyBuyersOnShipment: z.boolean(),
   notifyBuyersOnRefund: z.boolean(),
+  notifyBuyersWhatsappOnOrder: z.boolean(),
+  notifyBuyersWhatsappOnShipment: z.boolean(),
+  notifyBuyersWhatsappOnRefund: z.boolean(),
+  notifyBuyersWhatsappOnUnpaid: z.boolean(),
+  handoffAlertPhone: z.string().nullable(),
   paymentsMode: z.enum(["test", "live", "none"]),
   createdAt: iso,
 });
@@ -81,7 +87,63 @@ export const customerSchema = z.object({
   phone: nullableString,
   email: nullableString,
   kind: z.enum(["retail", "wholesale"]),
+  erasedAt: iso.nullable(),
   createdAt: iso,
+});
+
+export const customerErasureSchema = z.object({
+  customerId: uuid,
+  erasedAt: iso,
+  erased: z.object({
+    orders: z.number().int().min(0),
+    shipments: z.number().int().min(0),
+    orderRequests: z.number().int().min(0),
+    conversations: z.number().int().min(0),
+    messages: z.number().int().min(0),
+  }),
+});
+
+/** The LGPD export is only streamed as a file by the dashboard; the schema still checks the whole documented shape. */
+export const customerDataExportSchema = z.object({
+  generatedAt: iso,
+  customer: z.object({ id: uuid, name: z.string(), phone: nullableString, email: nullableString, kind: z.string(), createdAt: iso }),
+  orders: z.array(
+    z.object({
+      id: uuid,
+      storeId: uuid,
+      status: z.string(),
+      isTest: z.boolean(),
+      totalCents: cents,
+      refundedCents: cents,
+      notes: nullableString,
+      shippingAddress: z.unknown(),
+      createdAt: iso,
+      paidAt: iso.nullable(),
+      items: z.array(z.object({ description: z.string(), quantity: z.number().int(), unitPriceCents: cents })),
+      shipments: z.array(
+        z.object({
+          carrier: nullableString,
+          trackingCode: nullableString,
+          status: z.string(),
+          estimatedDeliveryDate: nullableString,
+          contactName: nullableString,
+          contactPhone: nullableString,
+          notes: nullableString,
+          events: z.array(z.object({ occurredAt: iso, status: nullableString, description: z.string(), location: nullableString })),
+        }),
+      ),
+      payments: z.array(z.object({ provider: z.string(), status: z.string(), amountCents: cents, createdAt: iso })),
+      refunds: z.array(z.object({ status: z.string(), amountCents: cents, reason: z.string(), createdAt: iso })),
+    }),
+  ),
+  orderRequests: z.array(z.object({ createdAt: iso, status: z.string(), contactName: nullableString, items: z.unknown(), notes: nullableString })),
+  conversations: z.array(
+    z.object({
+      startedAt: iso,
+      contactName: nullableString,
+      messages: z.array(z.object({ at: iso, direction: z.enum(["in", "out"]), sender: z.enum(["contact", "agent", "staff"]), text: z.string() })),
+    }),
+  ),
 });
 
 export const shippingAddressSchema = z.object({
@@ -224,7 +286,7 @@ export const invitationSchema = z.object({
 export const createdInvitationSchema = invitationSchema.extend({ token: z.string().min(20) });
 
 const planLimit = z.number().int().nullable();
-const planLimits = z.object({ stores: planLimit, members: planLimit, channels: planLimit, agents: planLimit, aiRepliesPerMonth: planLimit, designRunsPerMonth: planLimit });
+const planLimits = z.object({ stores: planLimit, members: planLimit, channels: planLimit, agents: planLimit, aiRepliesPerMonth: planLimit });
 export const planSchema = z.object({
   key: z.string(),
   name: z.string(),
@@ -255,7 +317,6 @@ export const billingOverviewSchema = z.object({
     channels: z.number().int().min(0),
     agents: z.number().int().min(0),
     aiReplies: z.number().int().min(0),
-    designRuns: z.number().int().min(0),
   }),
   monthlyPeriod: z.object({ start: iso, end: iso }),
   upcomingFee: z
@@ -352,17 +413,9 @@ export const storeThemeSchema = z.object({
   benefits: z.array(z.object({ title: z.string().min(1).max(30), text: z.string().max(80) })).max(4),
 });
 
-export const themeResponseSchema = z.object({ theme: storeThemeSchema.nullable(), aiEnabled: z.boolean() });
+export const themeResponseSchema = z.object({ theme: storeThemeSchema.nullable() });
 export const themeSaveSchema = z.object({ theme: storeThemeSchema.nullable() });
 export const themePreviewSchema = z.object({ token: z.string().min(20), expiresAt: iso, theme: storeThemeSchema, slug: z.string() });
-export const suggestResponseSchema = z.object({
-  suggestions: z
-    .array(z.object({ name: z.string().min(1).max(60), rationale: z.string().max(300), theme: storeThemeSchema, previewToken: z.string().min(20) }))
-    .min(1)
-    .max(3),
-  expiresAt: iso,
-  notes: z.array(z.string()),
-});
 
 export const dashboardSummarySchema = z.object({
   orders: z.object({
@@ -379,6 +432,28 @@ export const dashboardSummarySchema = z.object({
   revenue: z.object({ todayCents: cents, monthCents: cents, previousMonthCents: cents }),
   pendingOrderRequests: z.number().int().min(0),
   conversationsWithStaff: z.number().int().min(0),
+});
+
+const funnelCounts = {
+  conversations: z.number().int().min(0),
+  answered: z.number().int().min(0),
+  handedOff: z.number().int().min(0),
+  customRequests: z.number().int().min(0),
+  quotesApproved: z.number().int().min(0),
+  orders: z.number().int().min(0),
+  paidOrders: z.number().int().min(0),
+  revenueCents: cents,
+  refundedCents: cents,
+  aiReplies: z.number().int().min(0),
+};
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const agentFunnelSchema = z.object({
+  from: day,
+  to: day,
+  agents: z.array(z.object({ agentId: uuid.nullable(), name: z.string().min(1), ...funnelCounts })),
+  total: z.object(funnelCounts),
 });
 
 export const carrierSchema = z.object({
@@ -534,7 +609,6 @@ export const adminTenantDetailSchema = z.object({
     channels: tenantUsage,
     agents: tenantUsage,
     aiReplies: tenantUsage,
-    designRuns: tenantUsage,
   }),
   gmvByMonth: z.array(z.object({ month: z.string(), gmvCents: z.number().int(), orders: z.number().int().min(0) })),
   testOrders: z.number().int().min(0),

@@ -66,9 +66,9 @@ describe("usageOf", () => {
 });
 
 describe("plan resources", () => {
-  it("lists the six limited dimensions, two of them monthly", () => {
-    expect(PLAN_RESOURCES.map((resource) => resource.limitKey)).toEqual(["stores", "members", "channels", "agents", "aiRepliesPerMonth", "designRunsPerMonth"]);
-    expect(PLAN_RESOURCES.filter((resource) => resource.monthly).map((resource) => resource.usageKey)).toEqual(["aiReplies", "designRuns"]);
+  it("lists the five limited dimensions, one of them monthly", () => {
+    expect(PLAN_RESOURCES.map((resource) => resource.limitKey)).toEqual(["stores", "members", "channels", "agents", "aiRepliesPerMonth"]);
+    expect(PLAN_RESOURCES.filter((resource) => resource.monthly).map((resource) => resource.usageKey)).toEqual(["aiReplies"]);
   });
 
   it("says when the monthly counters renew (period end is the 1st at 00:00 in Brazil)", () => {

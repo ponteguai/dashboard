@@ -58,6 +58,8 @@ export const staffMessageSchema = z.object({
 /** Order request approval: one unit price (centavos) per requested item. */
 export const approveOrderRequestSchema = z.object({
   requestId: uuidField("Pedido sob consulta"),
+  // Absent means unchecked: the form always carries the box
+  notifyCustomer: checkbox,
   unitPricesCents: jsonField(
     z
       .array(z.number({ error: "Informe o preço de todos os itens." }).int("Preço inválido.").min(0, "Preço inválido.").max(Number.MAX_SAFE_INTEGER))

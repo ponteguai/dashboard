@@ -45,7 +45,7 @@ export function CurrentDesign({ storeId, theme, configured, previewUrl, canManag
           ) : (
             <div className="space-y-1 text-sm">
               <p className="font-medium">Visual padrão da plataforma</p>
-              <p className="text-muted-foreground">Esta loja ainda não tem um design próprio. Use o estúdio de IA ou o editor manual para criar um.</p>
+              <p className="text-muted-foreground">Esta loja ainda não tem um design próprio. Use o editor manual para criar um.</p>
             </div>
           )}
         </div>
@@ -65,7 +65,7 @@ export function CurrentDesign({ storeId, theme, configured, previewUrl, canManag
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Voltar ao visual padrão?"
-        description="O design personalizado é removido e a loja volta ao visual padrão da plataforma. Você pode gerar ou montar outro design depois."
+        description="O design personalizado é removido e a loja volta ao visual padrão da plataforma. Você pode montar outro design depois."
         confirmLabel="Voltar ao padrão"
         destructive
         pending={pending}

@@ -3,7 +3,7 @@ import { parseForm } from "@/lib/actions/form";
 import { addShipmentEventSchema, addShipmentSchema, createOrderSchema, paymentLinkSchema, updateShipmentSchema } from "./orders";
 import { createProductSchema, parseTagList, publishProductSchema, updateProductSchema } from "./products";
 import { createCustomerSchema, updateCustomerSchema } from "./customers";
-import { addDomainSchema, createStoreSchema, paymentCredentialsSchema, updateStoreSchema } from "./stores";
+import { addDomainSchema, createStoreSchema, externalFrontendSchema, paymentCredentialsSchema, updateStoreSchema } from "./stores";
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -152,14 +152,15 @@ describe("store schemas", () => {
     primaryColor: "",
     contactEmail: "",
     contactPhone: "",
-    allowedOrigins: "[]",
     notifyBuyersOnShipment: "on",
     notifyBuyersOnRefund: "on",
   };
 
-  it("maps both e-mail switches: on -> true, absent -> false (the form always carries them)", () => {
+  it("maps the e-mail and WhatsApp switches: on -> true, absent -> false (the form always carries them)", () => {
     const on = parseForm(updateStoreSchema, form(settings));
-    expect(on.success && on.data).toMatchObject({ notifyBuyersOnShipment: true, notifyBuyersOnRefund: true });
+    expect(on.success && on.data).toMatchObject({ notifyBuyersOnShipment: true, notifyBuyersOnRefund: true, notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false, notifyBuyersWhatsappOnUnpaid: false });
+    const whatsapp = parseForm(updateStoreSchema, form({ ...settings, notifyBuyersWhatsappOnOrder: "on", notifyBuyersWhatsappOnRefund: "on", notifyBuyersWhatsappOnUnpaid: "on" }));
+    expect(whatsapp.success && whatsapp.data).toMatchObject({ notifyBuyersWhatsappOnOrder: true, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: true, notifyBuyersWhatsappOnUnpaid: true });
     const { notifyBuyersOnShipment: _omitted, ...withoutShipment } = settings;
     const shipmentOff = parseForm(updateStoreSchema, form(withoutShipment));
     expect(shipmentOff.success && shipmentOff.data).toMatchObject({ notifyBuyersOnShipment: false, notifyBuyersOnRefund: true });
@@ -176,27 +177,49 @@ describe("store schemas", () => {
     expect(supabase.success).toBe(true);
   });
 
-  it("clears blank settings with null and keeps the list", () => {
-    const parsed = parseForm(updateStoreSchema, form({ ...settings, primaryColor: "#0F766E", allowedOrigins: JSON.stringify(["https://A.vercel.app/", "https://a.vercel.app", " "]) }));
-    expect(parsed.success && parsed.data).toMatchObject({
-      description: null,
-      logoUrl: null,
-      primaryColor: "#0f766e",
-      contactEmail: null,
-      contactPhone: null,
-      allowedOrigins: ["https://a.vercel.app"],
-    });
+  it("clears blank settings with null and the contact fields", () => {
+    const parsed = parseForm(updateStoreSchema, form({ ...settings, primaryColor: "#0F766E" }));
+    expect(parsed.success && parsed.data).toMatchObject({ description: null, logoUrl: null, primaryColor: "#0f766e", contactEmail: null, contactPhone: null, handoffAlertPhone: null });
+    expect(parsed.success && "externalFrontendUrl" in parsed.data).toBe(false);
   });
 
-  it("validates logo, color, contact and allowed origins", () => {
+  it("validates the staff alert number like the contact phone: optional, 8-30 digits with + and separators", () => {
+    const phone = (handoffAlertPhone: string) => parseForm(updateStoreSchema, form({ ...settings, handoffAlertPhone }));
+    const ok = phone(" +55 (45) 98888-7777 ");
+    expect(ok.success && ok.data.handoffAlertPhone).toBe("+55 (45) 98888-7777");
+    const cleared = phone("");
+    expect(cleared.success && cleared.data.handoffAlertPhone).toBeNull();
+    const bad = phone("abc");
+    expect(bad.success).toBe(false);
+    if (!bad.success) expect(bad.failure.fieldErrors?.handoffAlertPhone).toMatch(/Número para avisos da equipe: use de 8 a 30 dígitos/);
+    expect(phone("1".repeat(31)).success).toBe(false);
+  });
+
+  it("validates logo, color and contact", () => {
     expect(parseForm(updateStoreSchema, form({ ...settings, logoUrl: "http://x.com/l.png" })).success).toBe(false);
     expect(parseForm(updateStoreSchema, form({ ...settings, primaryColor: "red" })).success).toBe(false);
     expect(parseForm(updateStoreSchema, form({ ...settings, contactEmail: "x" })).success).toBe(false);
     expect(parseForm(updateStoreSchema, form({ ...settings, status: "deleted" })).success).toBe(false);
-    expect(parseForm(updateStoreSchema, form({ ...settings, allowedOrigins: JSON.stringify(["https://x.com/path"]) })).success).toBe(false);
-    expect(parseForm(updateStoreSchema, form({ ...settings, allowedOrigins: JSON.stringify(["https://localhost:3000"]) })).success).toBe(false);
-    const eleven = JSON.stringify(Array.from({ length: 11 }, (_, i) => `https://s${i}.exemplo.com`));
-    expect(parseForm(updateStoreSchema, form({ ...settings, allowedOrigins: eleven })).success).toBe(false);
+  });
+
+  it("keeps the main address and the \"also allowed\" list, without repeating the main one, and clears with a blank address", () => {
+    const parsed = parseForm(externalFrontendSchema, form({ externalFrontendUrl: " https://Loja.vercel.app/ ", allowedOrigins: JSON.stringify(["https://A.vercel.app/", "https://a.vercel.app", "https://loja.vercel.app", " "]) }));
+    expect(parsed.success && parsed.data).toEqual({ externalFrontendUrl: "https://loja.vercel.app", allowedOrigins: ["https://a.vercel.app"] });
+    const blank = parseForm(externalFrontendSchema, form({ externalFrontendUrl: "", allowedOrigins: "[]" }));
+    expect(blank.success && blank.data).toEqual({ externalFrontendUrl: null, allowedOrigins: [] });
+  });
+
+  it("validates the main address and the extra origins (at most 3, only with a main address)", () => {
+    const main = "https://loja.exemplo.com";
+    const parse = (fields: Record<string, string>) => parseForm(externalFrontendSchema, form({ allowedOrigins: "[]", ...fields })).success;
+    expect(parse({ externalFrontendUrl: "https://x.com/path" })).toBe(false);
+    expect(parse({ externalFrontendUrl: "https://localhost:3000" })).toBe(false);
+    expect(parse({ externalFrontendUrl: main, allowedOrigins: JSON.stringify(["https://x.com/path"]) })).toBe(false);
+    expect(parse({ externalFrontendUrl: main, allowedOrigins: JSON.stringify(["https://localhost:3000"]) })).toBe(false);
+    const extras = (count: number) => JSON.stringify(Array.from({ length: count }, (_, i) => `https://s${i}.exemplo.com`));
+    expect(parse({ externalFrontendUrl: main, allowedOrigins: extras(3) })).toBe(true);
+    expect(parse({ externalFrontendUrl: main, allowedOrigins: extras(4) })).toBe(false);
+    expect(parse({ allowedOrigins: extras(1) })).toBe(false);
   });
 
   it("cleans hostnames and requires a real domain", () => {

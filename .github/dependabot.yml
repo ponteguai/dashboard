@@ -18,6 +18,9 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: react-dom
         update-types: [version-update:semver-major]
+      # The runtime is Node 22 (LTS): the types must not get ahead of it
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
@@ -33,3 +36,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Production runs the Node 22 LTS image; odd (non-LTS) majors such as 25 are not for production
+      - dependency-name: node
+        update-types: [version-update:semver-major]

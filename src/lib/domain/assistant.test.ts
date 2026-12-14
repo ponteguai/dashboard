@@ -6,6 +6,7 @@ import {
   CHANNEL_STATUS,
   CONVERSATION_STATUS,
   contactLabel,
+  contactPhoneSuggestions,
   conversationActions,
   formatPhone,
   normalizeTools,
@@ -18,6 +19,23 @@ import {
   whatsappLink,
 } from "./assistant";
 import { statusMeta } from "./status";
+
+describe("contactPhoneSuggestions", () => {
+  const channel = (overrides: Partial<Parameters<typeof contactPhoneSuggestions>[1][number]> = {}) => ({ storeId: "s1", name: "Vendas", status: "connected" as const, phoneNumber: "554599990000", agentId: "a1", ...overrides });
+  const agents = [{ id: "a1", name: "Sofia" }];
+
+  it("offers the readable numbers of the store's connected channels, with the channel and its agent", () => {
+    expect(contactPhoneSuggestions("s1", [channel(), channel({ name: "Suporte", phoneNumber: "5545911112222", agentId: null })], agents)).toEqual([
+      { phone: "+55 45 9999-0000", label: "Vendas · agente Sofia" },
+      { phone: "+55 45 91111-2222", label: "Suporte" },
+    ]);
+  });
+
+  it("skips other stores, channels that are not connected, channels without a number and repeated numbers", () => {
+    const list = [channel({ storeId: "s2" }), channel({ status: "disconnected" }), channel({ phoneNumber: null }), channel({ phoneNumber: "55" }), channel(), channel({ name: "Cópia", phoneNumber: "+55 45 9999-0000" })];
+    expect(contactPhoneSuggestions("s1", list, agents).map((item) => item.label)).toEqual(["Vendas · agente Sofia"]);
+  });
+});
 
 describe("agent prompt template", () => {
   it("covers what a sales agent needs and fits the API limit", () => {

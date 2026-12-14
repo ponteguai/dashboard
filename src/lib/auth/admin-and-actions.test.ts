@@ -4,6 +4,7 @@ const adminApi = vi.hoisted(() => ({ overview: vi.fn(), suspend: vi.fn(), unsusp
 const orders = vi.hoisted(() => ({ createRefund: vi.fn(), addShipmentEvent: vi.fn() }));
 const session = vi.hoisted(() => ({ permissions: new Set<string>(["orders:refund", "orders:write"]), tenantId: "tenant-1" }));
 const audit = vi.hoisted(() => ({ exportCsv: vi.fn() }));
+const customersApi = vi.hoisted(() => ({ erase: vi.fn(), exportData: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -19,6 +20,7 @@ vi.mock("react", async (importOriginal) => ({ ...(await importOriginal<typeof im
 vi.mock("@/lib/api/admin", () => ({ admin: adminApi }));
 vi.mock("@/lib/api/orders", () => ({ orders }));
 vi.mock("@/lib/api/audit", () => ({ audit }));
+vi.mock("@/lib/api/customers", () => ({ customers: customersApi }));
 vi.mock("@/lib/auth/session", () => ({
   getSession: async () => ({ tenant: { tenantId: session.tenantId }, can: (permission: string) => session.permissions.has(permission) }),
 }));
@@ -28,11 +30,15 @@ import { createRefundAction } from "@/app/(dashboard)/orders/refund-actions";
 import { retryAiJobAction, setTenantSuspensionAction } from "@/app/admin/actions";
 import { resolveRefundAction } from "@/app/admin/refund-actions";
 import { GET as exportActivity } from "@/app/(dashboard)/activity/export/route";
+import { eraseCustomerAction } from "@/app/(dashboard)/customers/actions";
+import { GET as exportCustomer } from "@/app/(dashboard)/customers/[id]/export/route";
+import { revalidatePath } from "next/cache";
 import { isPlatformAdmin, requireAdmin } from "./admin";
 import { NextRequest } from "next/server";
 
 const ORDER = "11111111-1111-4111-8111-111111111111";
 const TENANT = "22222222-2222-4222-8222-222222222222";
+const CUSTOMER = "44444444-4444-4444-8444-444444444444";
 const KEY = "refund-key-12345678";
 
 beforeEach(() => {
@@ -237,5 +243,93 @@ describe("activity export route", () => {
     expect((await exportActivity(request())).status).toBe(500);
     audit.exportCsv.mockRejectedValueOnce(new ApiError(0, "network_error", "Could not reach the API"));
     expect((await exportActivity(request())).status).toBe(502);
+  });
+});
+
+describe("eraseCustomerAction (LGPD)", () => {
+  const form = (values: Record<string, string>) => {
+    const data = new FormData();
+    for (const [key, value] of Object.entries(values)) data.set(key, value);
+    return data;
+  };
+
+  beforeEach(() => {
+    session.permissions = new Set(["read", "privacy:manage"]);
+  });
+
+  it("needs privacy:manage: other roles never reach the API", async () => {
+    session.permissions = new Set(["read", "customers:write"]);
+    expect(await eraseCustomerAction(null, form({ customerId: CUSTOMER, confirmName: "Maria Souza" }))).toMatchObject({ ok: false, code: "forbidden" });
+    expect(customersApi.erase).not.toHaveBeenCalled();
+  });
+
+  it("sends the trimmed name, refreshes the customer's screens and confirms", async () => {
+    customersApi.erase.mockResolvedValue({ customerId: CUSTOMER, erasedAt: "2026-12-12T12:00:00.000Z", erased: { orders: 1, shipments: 0, orderRequests: 0, conversations: 1, messages: 4 } });
+    const result = await eraseCustomerAction(null, form({ customerId: CUSTOMER, confirmName: "  Maria Souza " }));
+    expect(result).toMatchObject({ ok: true, message: expect.stringMatching(/removidos/) });
+    expect(customersApi.erase).toHaveBeenCalledWith("tenant-1", CUSTOMER, "Maria Souza");
+    expect(revalidatePath).toHaveBeenCalledWith(`/customers/${CUSTOMER}`);
+    expect(revalidatePath).toHaveBeenCalledWith("/customers");
+  });
+
+  it("validates before calling the API", async () => {
+    expect(await eraseCustomerAction(null, form({ customerId: CUSTOMER, confirmName: "   " }))).toMatchObject({ ok: false, fieldErrors: { confirmName: expect.any(String) } });
+    expect(await eraseCustomerAction(null, form({ customerId: "nope", confirmName: "Maria" }))).toMatchObject({ ok: false, fieldErrors: { customerId: expect.any(String) } });
+    expect(customersApi.erase).not.toHaveBeenCalled();
+  });
+
+  it("explains a wrong name, orders in progress and data already erased in pt-BR", async () => {
+    customersApi.erase.mockRejectedValueOnce(new ApiError(400, "validation_error", "confirmName does not match the name of the customer"));
+    expect(await eraseCustomerAction(null, form({ customerId: CUSTOMER, confirmName: "Maria" }))).toMatchObject({ ok: false, error: "O nome digitado não é exatamente o nome do cliente." });
+    customersApi.erase.mockRejectedValueOnce(new ApiError(422, "business_rule_violation", "the customer has 2 order(s) in progress: complete or cancel them before erasing the data"));
+    expect(await eraseCustomerAction(null, form({ customerId: CUSTOMER, confirmName: "Maria Souza" }))).toMatchObject({ ok: false, code: "business_rule_violation", error: expect.stringMatching(/2 pedidos em andamento/) });
+    customersApi.erase.mockRejectedValueOnce(new ApiError(422, "business_rule_violation", "the personal data of this customer was already erased"));
+    expect(await eraseCustomerAction(null, form({ customerId: CUSTOMER, confirmName: "Maria Souza" }))).toMatchObject({ ok: false, error: "Os dados pessoais deste cliente já foram removidos." });
+  });
+});
+
+describe("customer data export route (LGPD)", () => {
+  const call = (id = CUSTOMER) => exportCustomer(new NextRequest(`http://localhost:3000/customers/${id}/export`), { params: Promise.resolve({ id }) });
+
+  beforeEach(() => {
+    session.permissions = new Set(["read", "privacy:manage"]);
+  });
+
+  it("is forbidden without privacy:manage and never calls the API", async () => {
+    session.permissions = new Set(["read", "customers:write", "audit:read"]);
+    const response = await call();
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ error: expect.stringMatching(/permissão/) });
+    expect(customersApi.exportData).not.toHaveBeenCalled();
+  });
+
+  it("rejects an id that is not a uuid without calling the API", async () => {
+    expect((await call("../admin")).status).toBe(404);
+    expect(customersApi.exportData).not.toHaveBeenCalled();
+  });
+
+  it("streams the JSON as an attachment of the session's tenant, never cached", async () => {
+    customersApi.exportData.mockResolvedValue(new Response('{"customer":{"name":"Maria"}}', { headers: { "content-type": "application/json", "Set-Cookie": "leak=1" } }));
+    const response = await call();
+    expect(customersApi.exportData).toHaveBeenCalledWith("tenant-1", CUSTOMER);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/json; charset=utf-8");
+    expect(response.headers.get("content-disposition")).toBe('attachment; filename="dados-cliente-44444444.json"');
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.has("set-cookie")).toBe(false);
+    expect(await response.text()).toBe('{"customer":{"name":"Maria"}}');
+  });
+
+  it("maps an erased customer (422) and API outages to friendly JSON errors", async () => {
+    customersApi.exportData.mockRejectedValueOnce(new ApiError(422, "business_rule_violation", "the personal data of this customer was erased: there is nothing to export"));
+    const erased = await call();
+    expect(erased.status).toBe(422);
+    expect(await erased.json()).toEqual({ error: "Os dados pessoais deste cliente já foram removidos: não há o que exportar." });
+    customersApi.exportData.mockRejectedValueOnce(new ApiError(403, "forbidden", "Missing permission"));
+    expect(await (await call()).json()).toMatchObject({ error: expect.stringMatching(/permissão/) });
+    customersApi.exportData.mockRejectedValueOnce(new Error("socket hang up"));
+    expect((await call()).status).toBe(500);
+    customersApi.exportData.mockRejectedValueOnce(new ApiError(0, "network_error", "Could not reach the API"));
+    expect((await call()).status).toBe(502);
   });
 });

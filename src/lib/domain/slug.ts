@@ -1,7 +1,7 @@
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "about", "account", "admin", "api", "app", "assets", "auth", "billing", "blog", "cart", "cdn",
   "checkout", "dashboard", "docs", "health", "help", "login", "logout", "mail", "oauth", "pricing",
-  "privacy", "public", "register", "settings", "signup", "static", "status", "support", "terms",
+  "privacidade", "privacy", "public", "register", "settings", "signup", "static", "status", "support", "termos", "terms",
   "webhook", "webhooks", "www", "_next",
 ]);
 

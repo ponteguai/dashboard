@@ -3,7 +3,7 @@ import { isValidSlug, slugHints } from "@/lib/domain/slug";
 import { isImageUrl, normalizeHostnameInput, parseHttpsOrigin } from "@/lib/domain/urls";
 import { checkbox, clearablePattern, clearableText, EMAIL_RE, jsonField, requiredText } from "./common";
 
-export const MAX_ALLOWED_ORIGINS = 10;
+export const MAX_ALLOWED_ORIGINS = 3;
 
 const slug = z
   .string({ error: "Endereço (slug): campo obrigatório." })
@@ -35,10 +35,30 @@ const primaryColor = z
   .optional()
   .transform((value) => (value ? value.toLowerCase() : null));
 
+const LOCALHOST_RE = /^https:\/\/(localhost|127\.0\.0\.1)(:|$)/;
+
+/** The store's own frontend (main address): blank -> `null`. */
+const externalFrontendUrl = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value, ctx) => {
+    if (!value) return null;
+    const origin = parseHttpsOrigin(value);
+    if (!origin) {
+      ctx.addIssue({ code: "custom", message: `Endereço principal "${value}" inválido: use https://dominio.com, sem caminho.` });
+      return z.NEVER;
+    }
+    if (LOCALHOST_RE.test(origin)) {
+      ctx.addIssue({ code: "custom", message: "localhost já é sempre permitido: não use como endereço da loja." });
+      return z.NEVER;
+    }
+    return origin;
+  });
+
 const allowedOrigins = jsonField(
   z
     .array(z.string().trim())
-    .max(MAX_ALLOWED_ORIGINS, `Origens permitidas: no máximo ${MAX_ALLOWED_ORIGINS}.`)
     .transform((origins, ctx) => {
       const normalized: string[] = [];
       for (const raw of origins) {
@@ -48,7 +68,7 @@ const allowedOrigins = jsonField(
           ctx.addIssue({ code: "custom", message: `Origem "${raw}" inválida: use https://dominio.com, sem caminho.` });
           return z.NEVER;
         }
-        if (/^https:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(origin)) {
+        if (LOCALHOST_RE.test(origin)) {
           ctx.addIssue({ code: "custom", message: "localhost já é sempre permitido: não precisa listar." });
           return z.NEVER;
         }
@@ -68,11 +88,33 @@ export const updateStoreSchema = z.object({
   primaryColor,
   contactEmail: clearablePattern("E-mail de contato", EMAIL_RE, "E-mail de contato: informe um endereço válido.", 200),
   contactPhone: clearablePattern("Telefone de contato", /^\+?[0-9 ()-]{8,30}$/, "Telefone de contato: use de 8 a 30 dígitos, com + e separadores opcionais.", 30),
-  allowedOrigins,
   // Absent means unchecked: the settings form always carries the switch
   notifyBuyersOnShipment: checkbox,
   notifyBuyersOnRefund: checkbox,
+  notifyBuyersWhatsappOnOrder: checkbox,
+  notifyBuyersWhatsappOnShipment: checkbox,
+  notifyBuyersWhatsappOnRefund: checkbox,
+  notifyBuyersWhatsappOnUnpaid: checkbox,
+  // Blank clears it: the staff number is optional and private
+  handoffAlertPhone: clearablePattern("Número para avisos da equipe", /^\+?[0-9 ()-]{8,30}$/, "Número para avisos da equipe: use de 8 a 30 dígitos, com + e separadores opcionais.", 30),
 });
+
+/** The store's own frontend (Aparência tab): its main address and the origins that are also allowed to call the API. */
+export const externalFrontendSchema = z
+  .object({ externalFrontendUrl, allowedOrigins })
+  .transform((value, ctx) => {
+    // The main address is not repeated among the "also allowed" ones, which need it and are limited
+    const extras = value.allowedOrigins.filter((origin) => origin !== value.externalFrontendUrl);
+    if (extras.length > 0 && value.externalFrontendUrl === null) {
+      ctx.addIssue({ code: "custom", path: ["allowedOrigins"], message: "Origens também permitidas: informe primeiro o endereço da loja." });
+      return z.NEVER;
+    }
+    if (extras.length > MAX_ALLOWED_ORIGINS) {
+      ctx.addIssue({ code: "custom", path: ["allowedOrigins"], message: `Origens também permitidas: no máximo ${MAX_ALLOWED_ORIGINS}.` });
+      return z.NEVER;
+    }
+    return { ...value, allowedOrigins: extras };
+  });
 
 export const addDomainSchema = z.object({
   hostname: z
