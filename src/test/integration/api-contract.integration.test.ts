@@ -79,6 +79,7 @@ import { openPortalAction, startCheckoutAction } from "@/app/(dashboard)/setting
 import { createAgentAction, deleteAgentAction, updateAgentAction } from "@/app/(dashboard)/agents/actions";
 import { connectChannelAction, createChannelAction, deleteChannelAction } from "@/app/(dashboard)/channels/actions";
 import { account, dashboard } from "@/lib/api/account";
+import { analytics } from "@/lib/api/analytics";
 import { agents, channels, conversations, orderRequests } from "@/lib/api/assistant";
 import { billing } from "@/lib/api/billing";
 import { customers } from "@/lib/api/customers";
@@ -146,6 +147,7 @@ import type {
   Conversation,
   OrderRequest,
   DashboardSummary,
+  AgentFunnel,
   AdminStoreProduct,
   FeePeriod,
   Invitation,
@@ -201,6 +203,7 @@ import {
   customerDataExportSchema,
   customerErasureSchema,
   dashboardSummarySchema,
+  agentFunnelSchema,
   domainSchema,
   feePeriodSchema,
   invitationSchema,
@@ -359,7 +362,7 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     const id = idFrom(created.redirectTo);
 
     s.store = parse<Store>(storeSchema, await stores.get(tenantId(), id));
-    expect(s.store).toMatchObject({ name: `Loja ${suffix}`, slug: s.storeSlug, status: "active", externalFrontendUrl: null, allowedOrigins: [], description: null, primaryColor: null, notifyBuyersOnShipment: true, notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false });
+    expect(s.store).toMatchObject({ name: `Loja ${suffix}`, slug: s.storeSlug, status: "active", externalFrontendUrl: null, allowedOrigins: [], description: null, primaryColor: null, notifyBuyersOnShipment: true, notifyBuyersWhatsappOnOrder: false,     notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false, notifyBuyersWhatsappOnUnpaid: false, handoffAlertPhone: null });
 
     const duplicate = expectFail(await createStoreAction(null, fd({ name: "Outra", slug: s.storeSlug })));
     expect(duplicate.code).toBe("conflict");
@@ -454,11 +457,11 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     const form = (extra: Record<string, string>) =>
       fd({ storeId: s.store.id, name: s.store.name, slug: s.store.slug, status: "active", description: "", logoUrl: "", primaryColor: "", contactEmail: "", contactPhone: "", allowedOrigins: "[]", notifyBuyersOnShipment: "on", notifyBuyersOnRefund: "on", ...extra });
 
-    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false });
-    expectOk(await updateStoreAction(null, form({ notifyBuyersWhatsappOnOrder: "on", notifyBuyersWhatsappOnRefund: "on" })));
-    expect(parse<Store>(storeSchema, await stores.get(tenantId(), s.store.id))).toMatchObject({ notifyBuyersWhatsappOnOrder: true, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: true });
+    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false, notifyBuyersWhatsappOnUnpaid: false, handoffAlertPhone: null });
+    expectOk(await updateStoreAction(null, form({ notifyBuyersWhatsappOnOrder: "on", notifyBuyersWhatsappOnRefund: "on", notifyBuyersWhatsappOnUnpaid: "on", handoffAlertPhone: "+55 45 98888-7777" })));
+    expect(parse<Store>(storeSchema, await stores.get(tenantId(), s.store.id))).toMatchObject({ notifyBuyersWhatsappOnOrder: true, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: true, notifyBuyersWhatsappOnUnpaid: true, handoffAlertPhone: "+55 45 98888-7777" });
     expectOk(await updateStoreAction(null, form({})));
-    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false });
+    expect(await stores.get(tenantId(), s.store.id)).toMatchObject({ notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false, notifyBuyersWhatsappOnUnpaid: false, handoffAlertPhone: null });
     expect((await stores.update(tenantId(), s.store.id, { notifyBuyersWhatsappOnShipment: true })).notifyBuyersWhatsappOnShipment).toBe(true);
     expect((await stores.update(tenantId(), s.store.id, { notifyBuyersWhatsappOnShipment: false })).notifyBuyersWhatsappOnShipment).toBe(false);
   });
@@ -1483,6 +1486,17 @@ describe.skipIf(!enabled)("API contract (live)", () => {
     expect(summary.revenue.monthCents).toBeGreaterThanOrEqual(summary.revenue.todayCents);
     expect(summary.pendingOrderRequests).toBe(0);
     expect(summary.conversationsWithStaff).toBe(0);
+  });
+
+  // ------------------------------------------------------------ analytics: funnel by agent
+
+  it("the agent funnel answers for the requested period, empty while nobody has chatted, and rejects a period that is too long", async () => {
+    const funnel = parse<AgentFunnel>(agentFunnelSchema, await analytics.agentFunnel(tenantId(), { from: "2026-01-01", to: "2026-01-31" }));
+    expect([funnel.from, funnel.to]).toEqual(["2026-01-01", "2026-01-31"]);
+    expect(funnel.agents).toEqual([]);
+    expect(funnel.total.conversations).toBe(0);
+    parse<AgentFunnel>(agentFunnelSchema, await analytics.agentFunnel(tenantId()));
+    expect((await apiError(analytics.agentFunnel(tenantId(), { from: "2020-01-01", to: "2026-01-31" }))).status).toBe(400);
   });
 
   // ------------------------------------------------------------ carriers, shipment timeline, refunds

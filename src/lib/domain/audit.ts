@@ -213,6 +213,8 @@ const FIELD_LABELS: Record<string, string> = {
   notifyBuyersWhatsappOnOrder: "Avisar comprador por WhatsApp sobre pedidos",
   notifyBuyersWhatsappOnShipment: "Avisar comprador por WhatsApp sobre envios",
   notifyBuyersWhatsappOnRefund: "Avisar comprador por WhatsApp sobre reembolsos",
+  notifyBuyersWhatsappOnUnpaid: "Lembrar comprador por WhatsApp sobre pedido não pago",
+  handoffAlertPhone: "Número para avisos da equipe",
   published: "Publicado",
   themeVersion: "Versão do design",
   productId: "Produto",

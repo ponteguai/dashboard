@@ -178,6 +178,38 @@ export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions =
                 </span>
               </span>
             </label>
+            <label className="flex items-start gap-3">
+              <Switch name="notifyBuyersWhatsappOnUnpaid" defaultChecked={store.notifyBuyersWhatsappOnUnpaid === true} aria-describedby="notify-whatsapp-unpaid-hint" className="mt-0.5" />
+              <span className="text-sm">
+                <span className="block font-medium">Lembrar o comprador por WhatsApp quando o pedido não for pago</span>
+                <span id="notify-whatsapp-unpaid-hint" className="text-muted-foreground">
+                  Envia um lembrete com o link de pagamento cerca de 2 horas depois do pedido e outro após 1 dia, enquanto o link de pagamento valer. Só vale para pedidos com
+                  telefone, em lojas com canal conectado; pedidos de teste e pedidos já pagos não recebem lembrete.
+                </span>
+              </span>
+            </label>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Avisos à equipe</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FormField
+              label="Número para avisos da equipe (WhatsApp)"
+              htmlFor="handoffAlertPhone"
+              error={error("handoffAlertPhone")}
+              hint="Recebe uma mensagem de WhatsApp, enviada pelo canal da loja, quando o agente passa uma conversa para uma pessoa, com o motivo e um resumo. Use um número diferente do próprio canal. É privado: nunca aparece para os compradores. Deixe em branco para não receber."
+            >
+              <Input
+                {...fieldAria("handoffAlertPhone", { hint: true, error: error("handoffAlertPhone") })}
+                name="handoffAlertPhone"
+                type="tel"
+                defaultValue={store.handoffAlertPhone ?? ""}
+                maxLength={30}
+              />
+            </FormField>
           </CardContent>
         </Card>
 

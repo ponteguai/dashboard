@@ -1,6 +1,7 @@
 /** Server-only typed resource modules. Import from here: `import { orders, stores } from "@/lib/api"`. */
 export { account, dashboard } from "./account";
 export { aiAccess } from "./ai-access";
+export { analytics } from "./analytics";
 export { admin } from "./admin";
 export { audit } from "./audit";
 export { carriers } from "./carriers";

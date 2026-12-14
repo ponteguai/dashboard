@@ -36,6 +36,8 @@ export const storeSchema = z.object({
   notifyBuyersWhatsappOnOrder: z.boolean(),
   notifyBuyersWhatsappOnShipment: z.boolean(),
   notifyBuyersWhatsappOnRefund: z.boolean(),
+  notifyBuyersWhatsappOnUnpaid: z.boolean(),
+  handoffAlertPhone: z.string().nullable(),
   paymentsMode: z.enum(["test", "live", "none"]),
   createdAt: iso,
 });
@@ -430,6 +432,28 @@ export const dashboardSummarySchema = z.object({
   revenue: z.object({ todayCents: cents, monthCents: cents, previousMonthCents: cents }),
   pendingOrderRequests: z.number().int().min(0),
   conversationsWithStaff: z.number().int().min(0),
+});
+
+const funnelCounts = {
+  conversations: z.number().int().min(0),
+  answered: z.number().int().min(0),
+  handedOff: z.number().int().min(0),
+  customRequests: z.number().int().min(0),
+  quotesApproved: z.number().int().min(0),
+  orders: z.number().int().min(0),
+  paidOrders: z.number().int().min(0),
+  revenueCents: cents,
+  refundedCents: cents,
+  aiReplies: z.number().int().min(0),
+};
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const agentFunnelSchema = z.object({
+  from: day,
+  to: day,
+  agents: z.array(z.object({ agentId: uuid.nullable(), name: z.string().min(1), ...funnelCounts })),
+  total: z.object(funnelCounts),
 });
 
 export const carrierSchema = z.object({

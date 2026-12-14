@@ -437,6 +437,10 @@ export interface Store {
   notifyBuyersWhatsappOnShipment: boolean;
   /** WhatsApp the buyer when a refund of their order succeeds. Defaults to false. */
   notifyBuyersWhatsappOnRefund: boolean;
+  /** WhatsApp reminders about an unpaid order (about 2 hours and 1 day after it was placed, while the payment link is valid). Defaults to false. */
+  notifyBuyersWhatsappOnUnpaid: boolean;
+  /** Staff number (not the channel's own) that gets a WhatsApp message when an agent hands a conversation to a person. Private; `null` = none. */
+  handoffAlertPhone: string | null;
   /** `test`: the gateway key is a sandbox key, so new orders are test orders. `none`: no gateway credentials yet. */
   paymentsMode: PaymentsMode;
   createdAt: string;
@@ -458,6 +462,8 @@ export interface UpdateStoreInput {
   notifyBuyersWhatsappOnOrder?: boolean;
   notifyBuyersWhatsappOnShipment?: boolean;
   notifyBuyersWhatsappOnRefund?: boolean;
+  notifyBuyersWhatsappOnUnpaid?: boolean;
+  handoffAlertPhone?: string | null;
 }
 
 export interface AdminStoreProduct {
@@ -564,6 +570,50 @@ export interface DashboardSummary {
   revenue: { todayCents: number; monthCents: number; previousMonthCents: number };
   pendingOrderRequests: number;
   conversationsWithStaff: number;
+}
+
+// ---- Analytics
+
+/** Funnel counters of the conversations started in the period (see the API's `AgentFunnel`). */
+export interface AgentFunnelCounts {
+  /** Conversations started in the period. */
+  conversations: number;
+  /** ...in which the agent sent at least one message. */
+  answered: number;
+  /** ...with a person now, or in which staff wrote at least once. Not a subset of `answered`. */
+  handedOff: number;
+  /** Custom order requests (any status) raised in those conversations. */
+  customRequests: number;
+  /** ...of which staff approved. */
+  quotesApproved: number;
+  /** Orders linked to those conversations: the agent's and approved quotes, never test or cancelled ones. */
+  orders: number;
+  paidOrders: number;
+  /** Paid orders minus refunds. */
+  revenueCents: number;
+  refundedCents: number;
+  /** Messages the agent sent in the period, whenever the conversation started. */
+  aiReplies: number;
+}
+
+export interface AgentFunnelRow extends AgentFunnelCounts {
+  /** `null`: conversations of channels without an agent. */
+  agentId: string | null;
+  name: string;
+}
+
+export interface AgentFunnel {
+  /** `YYYY-MM-DD`, both ends included. */
+  from: string;
+  to: string;
+  agents: AgentFunnelRow[];
+  total: AgentFunnelCounts;
+}
+
+export interface AgentFunnelParams {
+  from?: string;
+  to?: string;
+  storeId?: string;
 }
 
 // ---- Team
@@ -760,6 +810,12 @@ export interface ChatMessage {
 }
 
 export type OrderRequestStatus = "pending" | "approved" | "rejected";
+
+/** What happened to the WhatsApp message that carries the quote to the customer when a request is approved. */
+export type QuoteNotice = "sent" | "no_channel" | "failed" | "skipped";
+
+/** `POST /order-requests/:id/approve`: the new order plus the outcome of the quote sent to the customer. */
+export type ApprovedOrder = Order & { customerNotification: QuoteNotice };
 
 export interface OrderRequestItem {
   description: string;

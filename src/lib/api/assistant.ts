@@ -2,13 +2,13 @@ import { apiFetch, apiFetchPage } from "./client";
 import type {
   Agent,
   AgentInput,
+  ApprovedOrder,
   Channel,
   ChannelPairing,
   ChatMessage,
   Conversation,
   ConversationStatus,
   CreateChannelInput,
-  Order,
   OrderRequest,
   OrderRequestStatus,
 } from "./types";
@@ -64,9 +64,9 @@ export const orderRequests = {
   list: (tenantId: string, params: ListParams & { status?: OrderRequestStatus } = {}) =>
     apiFetchPage<OrderRequest>("/order-requests", { tenantId, query: { ...params } }),
 
-  /** One price per requested item, in order. Creates the real order (pending payment). */
-  approve: (tenantId: string, requestId: string, unitPricesCents: number[]) =>
-    apiFetch<Order>(`/order-requests/${requestId}/approve`, { method: "POST", tenantId, body: { unitPricesCents } }),
+  /** One price per requested item, in order. Creates the real order (pending payment) and, unless told otherwise, sends the quote to the customer on WhatsApp. */
+  approve: (tenantId: string, requestId: string, unitPricesCents: number[], notifyCustomer = true) =>
+    apiFetch<ApprovedOrder>(`/order-requests/${requestId}/approve`, { method: "POST", tenantId, body: { unitPricesCents, notifyCustomer } }),
 
   reject: (tenantId: string, requestId: string) => apiFetch<void>(`/order-requests/${requestId}/reject`, { method: "POST", tenantId }),
 };

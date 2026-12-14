@@ -158,9 +158,9 @@ describe("store schemas", () => {
 
   it("maps the e-mail and WhatsApp switches: on -> true, absent -> false (the form always carries them)", () => {
     const on = parseForm(updateStoreSchema, form(settings));
-    expect(on.success && on.data).toMatchObject({ notifyBuyersOnShipment: true, notifyBuyersOnRefund: true, notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false });
-    const whatsapp = parseForm(updateStoreSchema, form({ ...settings, notifyBuyersWhatsappOnOrder: "on", notifyBuyersWhatsappOnRefund: "on" }));
-    expect(whatsapp.success && whatsapp.data).toMatchObject({ notifyBuyersWhatsappOnOrder: true, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: true });
+    expect(on.success && on.data).toMatchObject({ notifyBuyersOnShipment: true, notifyBuyersOnRefund: true, notifyBuyersWhatsappOnOrder: false, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: false, notifyBuyersWhatsappOnUnpaid: false });
+    const whatsapp = parseForm(updateStoreSchema, form({ ...settings, notifyBuyersWhatsappOnOrder: "on", notifyBuyersWhatsappOnRefund: "on", notifyBuyersWhatsappOnUnpaid: "on" }));
+    expect(whatsapp.success && whatsapp.data).toMatchObject({ notifyBuyersWhatsappOnOrder: true, notifyBuyersWhatsappOnShipment: false, notifyBuyersWhatsappOnRefund: true, notifyBuyersWhatsappOnUnpaid: true });
     const { notifyBuyersOnShipment: _omitted, ...withoutShipment } = settings;
     const shipmentOff = parseForm(updateStoreSchema, form(withoutShipment));
     expect(shipmentOff.success && shipmentOff.data).toMatchObject({ notifyBuyersOnShipment: false, notifyBuyersOnRefund: true });
@@ -179,8 +179,20 @@ describe("store schemas", () => {
 
   it("clears blank settings with null and the contact fields", () => {
     const parsed = parseForm(updateStoreSchema, form({ ...settings, primaryColor: "#0F766E" }));
-    expect(parsed.success && parsed.data).toMatchObject({ description: null, logoUrl: null, primaryColor: "#0f766e", contactEmail: null, contactPhone: null });
+    expect(parsed.success && parsed.data).toMatchObject({ description: null, logoUrl: null, primaryColor: "#0f766e", contactEmail: null, contactPhone: null, handoffAlertPhone: null });
     expect(parsed.success && "externalFrontendUrl" in parsed.data).toBe(false);
+  });
+
+  it("validates the staff alert number like the contact phone: optional, 8-30 digits with + and separators", () => {
+    const phone = (handoffAlertPhone: string) => parseForm(updateStoreSchema, form({ ...settings, handoffAlertPhone }));
+    const ok = phone(" +55 (45) 98888-7777 ");
+    expect(ok.success && ok.data.handoffAlertPhone).toBe("+55 (45) 98888-7777");
+    const cleared = phone("");
+    expect(cleared.success && cleared.data.handoffAlertPhone).toBeNull();
+    const bad = phone("abc");
+    expect(bad.success).toBe(false);
+    if (!bad.success) expect(bad.failure.fieldErrors?.handoffAlertPhone).toMatch(/Número para avisos da equipe: use de 8 a 30 dígitos/);
+    expect(phone("1".repeat(31)).success).toBe(false);
   });
 
   it("validates logo, color and contact", () => {

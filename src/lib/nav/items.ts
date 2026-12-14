@@ -7,7 +7,7 @@ export type NavIcon =
   | "products"
   | "customers"
   | "stores"
-  | "team"
+  | "analytics"  | "team"
   | "billing"
   | "channels"
   | "agents"
@@ -48,6 +48,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/products", label: "Produtos", icon: "products" },
       { href: "/customers", label: "Clientes", icon: "customers" },
       { href: "/stores", label: "Lojas", icon: "stores" },
+      { href: "/analytics", label: "Análises", icon: "analytics", permission: "read" },
     ],
   },
   {
