@@ -14,7 +14,14 @@ describe("legalUrl", () => {
   });
 
   it("is null without a usable storefront URL", () => {
+    // `undefined` falls back to the environment variable, which CI sets: make "not configured" explicit
+    vi.stubEnv("NEXT_PUBLIC_STOREFRONT_URL", "");
     for (const value of [undefined, "", "   ", "not a url", "javascript:alert(1)", "ftp://x.com"]) expect(legalUrl("privacidade", value), String(value)).toBeNull();
+  });
+
+  it("reads the environment variable when no URL is passed", () => {
+    vi.stubEnv("NEXT_PUBLIC_STOREFRONT_URL", "https://ponteguai.com.br");
+    expect(legalUrl("termos")).toBe("https://ponteguai.com.br/termos");
   });
 
   it("never lets a store take the slug of a legal page", () => {
