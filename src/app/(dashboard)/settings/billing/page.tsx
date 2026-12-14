@@ -94,7 +94,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const tenantId = session.tenant.tenantId;
   const overview = await billing.overview(tenantId);
   // The fee tab only exists while billing is on
-  const tab: "plan" | "fees" = overview.enabled && firstParam(params.tab) === "fees" ? "fees" : "plan";
+  const requestedTab = firstParam(params.tab);
+  const tab: "plan" | "usage" | "fees" = requestedTab === "usage" ? "usage" : overview.enabled && requestedTab === "fees" ? "fees" : "plan";
   // A suspended tenant may still open this page (GET /billing) but the fee history is closed to it: show the rest
   const fees = tab === "fees" ? await billing.fees(tenantId, 50).catch((error: unknown) => (isTenantSuspended(error) ? [] : Promise.reject(error))) : [];
 
@@ -103,7 +104,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const granted = overview.planSource === "grant";
   const tabs: TabItem[] = [
     { key: "plan", label: "Plano", href: "/settings/billing" },
-    { key: "fees", label: "Taxas", href: "/settings/billing?tab=fees" },
+    { key: "usage", label: "Uso", href: "/settings/billing?tab=usage" },
+    ...(overview.enabled ? [{ key: "fees", label: "Taxas", href: "/settings/billing?tab=fees" }] : []),
   ];
 
   return (
@@ -114,20 +116,19 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         actions={canOpenPortal(overview) ? <PortalButton /> : null}
       />
 
-      {overview.enabled ? <TabNav label="Seções da assinatura" items={tabs} active={tab} /> : null}
+      <TabNav label="Seções da assinatura" items={tabs} active={tab} />
 
       <div className="space-y-6">
         {checkoutReturn ? <CheckoutReturnBanner result={checkoutReturn} /> : null}
 
         {!overview.enabled ? (
           <Alert tone="info" title="Cobrança não ativada nesta plataforma">
-            Não há planos pagos, taxa sobre faturamento nem cobrança por assinatura. Os limites abaixo são os do plano padrão.
+            Não há planos pagos, taxa sobre faturamento nem cobrança por assinatura. Os limites (aba “Uso”) são os do plano padrão.
           </Alert>
         ) : null}
 
         {tab === "plan" ? (
           <>
-        <div className="grid gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Seu plano</CardTitle>
@@ -175,6 +176,18 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             </CardContent>
           </Card>
 
+        <section aria-labelledby="planos" className="space-y-3">
+          <h2 id="planos" className="text-lg font-semibold">
+            Planos
+          </h2>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {overview.plans.map((plan) => (
+              <PlanCard key={plan.key} plan={plan} current={plan.key === currentPlan.key} granted={granted} overview={overview} />
+            ))}
+          </div>
+        </section>
+          </>
+        ) : tab === "usage" ? (
           <Card>
             <CardHeader className="sm:flex-col sm:items-start">
               <CardTitle>Uso do plano</CardTitle>
@@ -188,25 +201,12 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   used={overview.usage[resource.usageKey]}
                   limit={currentPlan.limits[resource.limitKey]}
                   fullText={resource.fullText}
-                  upgradeHref="#planos"
+                  upgradeHref="/settings/billing#planos"
                   hint={[resource.hint, resource.monthly ? monthlyResetText(overview.monthlyPeriod.end) : undefined].filter(Boolean).join(" ") || undefined}
                 />
               ))}
             </CardContent>
           </Card>
-        </div>
-
-        <section aria-labelledby="planos" className="space-y-3">
-          <h2 id="planos" className="text-lg font-semibold">
-            Planos
-          </h2>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {overview.plans.map((plan) => (
-              <PlanCard key={plan.key} plan={plan} current={plan.key === currentPlan.key} granted={granted} overview={overview} />
-            ))}
-          </div>
-        </section>
-          </>
         ) : (
           <>
           <Card>
