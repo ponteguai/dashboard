@@ -3,7 +3,7 @@ import { parseForm } from "@/lib/actions/form";
 import { addShipmentEventSchema, addShipmentSchema, createOrderSchema, paymentLinkSchema, updateShipmentSchema } from "./orders";
 import { createProductSchema, parseTagList, publishProductSchema, updateProductSchema } from "./products";
 import { createCustomerSchema, updateCustomerSchema } from "./customers";
-import { addDomainSchema, createStoreSchema, externalFrontendSchema, paymentCredentialsSchema, updateStoreSchema } from "./stores";
+import { addDomainSchema, createStoreSchema, externalFrontendSchema, paymentCredentialsSchema, updateBannersSchema, updateStoreSchema } from "./stores";
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -236,6 +236,31 @@ describe("store schemas", () => {
     const bad = parseForm(paymentCredentialsSchema, form({ secretKey: "curta com espaço" }));
     expect(bad.success).toBe(false);
     if (!bad.success) expect(JSON.stringify(bad.failure)).not.toContain("curta com espaço");
+  });
+});
+
+describe("banner schema", () => {
+  const banner = { id: null, imageUrl: "https://cdn.exemplo.com/a.jpg", mobileImageUrl: "", alt: "Coleção", title: "", text: "", ctaLabel: "", link: "", tone: "dark", position: "right", active: true, startsAt: null, endsAt: null };
+  const parse = (banners: unknown[]) => parseForm(updateBannersSchema, form({ banners: JSON.stringify(banners) }));
+
+  it("turns blank optional fields into null and keeps the order and the ids", () => {
+    const result = parse([{ ...banner, id: "keep-this-id", link: " /perfumes ", ctaLabel: "Ver" }, banner]);
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.banners).toHaveLength(2);
+    expect(result.data.banners[0]).toMatchObject({ id: "keep-this-id", link: "/perfumes", ctaLabel: "Ver", mobileImageUrl: null, title: null, startsAt: null });
+    expect(result.data.banners[1]).toMatchObject({ id: null, link: null, ctaLabel: null });
+  });
+
+  it("names the banner with the problem, and refuses more than six", () => {
+    const bad = parse([banner, { ...banner, link: "javascript:alert(1)" }]);
+    expect(bad.success).toBe(false);
+    if (!bad.success) expect(bad.failure.fieldErrors?.banners).toMatch(/^Banner 2: .*link/);
+    expect(parse([{ ...banner, alt: "" }]).success).toBe(false);
+    expect(parse([{ ...banner, ctaLabel: "Ver" }]).success).toBe(false);
+    expect(parse(Array.from({ length: 7 }, () => banner)).success).toBe(false);
+    expect(parse([]).success).toBe(true);
+    expect(parseForm(updateBannersSchema, form({ banners: "not json" })).success).toBe(false);
   });
 });
 

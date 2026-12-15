@@ -8,6 +8,7 @@ import { OrderAddressCard } from "@/components/orders/order-address-card";
 import { PaymentLinkForm } from "@/components/orders/payment-link-form";
 import { RefundDialog } from "@/components/orders/refund-dialog";
 import { RefundsCard } from "@/components/orders/refunds-card";
+import { Stars } from "@/components/reviews/stars";
 import { ShareLinkPanel } from "@/components/orders/share-link-panel";
 import { ShipmentCard } from "@/components/orders/shipment-card";
 import { Alert } from "@/components/ui/alert";
@@ -19,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { carriers as carriersApi } from "@/lib/api/carriers";
 import { orNotFound } from "@/lib/api/load";
 import { orders } from "@/lib/api/orders";
+import { reviews } from "@/lib/api/reviews";
 import type { Refund, ShipmentEvent } from "@/lib/api/types";
 import { getSession } from "@/lib/auth/session";
 import { canAddShipment, canCancelOrder, canMarkPaid, itemAllocations, unallocatedItems } from "@/lib/domain/orders";
@@ -41,11 +43,12 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const order = await orNotFound(orders.get(tenantId, id));
   const hadMoney = order.paidAt !== null || order.refundedCents > 0;
   // The history, the carrier catalog and the timelines are extras: the page still works when one of them fails
-  const [payments, refunds, carrierCatalog, timelines] = await Promise.all([
+  const [payments, refunds, carrierCatalog, timelines, review] = await Promise.all([
     orders.listPayments(tenantId, order.id),
     hadMoney ? orders.listRefunds(tenantId, order.id).catch((): Refund[] => []) : Promise.resolve<Refund[]>([]),
     carriersApi.list(tenantId).catch(() => []),
     Promise.all(order.shipments.map((shipment) => orders.listShipmentEvents(tenantId, order.id, shipment.id).catch((): ShipmentEvent[] => []))),
+    reviews.forOrder(tenantId, order.id).catch(() => null),
   ]);
   const eventsByShipment = new Map(order.shipments.map((shipment, index) => [shipment.id, timelines[index] ?? []]));
   const summary = refundSummary(order, refunds);
@@ -337,6 +340,28 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               </CardHeader>
               <CardContent>
                 <ShareLinkPanel orderId={order.id} />
+              </CardContent>
+            </Card>
+          ) : null}
+          {review || delivered > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Avaliação do cliente</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                {review ? (
+                  <>
+                    <p className="flex items-center gap-2">
+                      <Stars rating={review.rating} />
+                      <time dateTime={review.updatedAt} className="text-xs text-muted-foreground">
+                        {formatDateTime(review.updatedAt)}
+                      </time>
+                    </p>
+                    {review.comment ? <p className="whitespace-pre-wrap">{review.comment}</p> : <p className="text-muted-foreground">Sem comentário.</p>}
+                  </>
+                ) : (
+                  <p className="text-muted-foreground">O cliente ainda não avaliou este pedido. A loja pede a avaliação um dia depois da entrega, se isso estiver ligado nas configurações da loja.</p>
+                )}
               </CardContent>
             </Card>
           ) : null}

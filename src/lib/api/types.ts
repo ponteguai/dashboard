@@ -441,10 +441,41 @@ export interface Store {
   notifyBuyersWhatsappOnUnpaid: boolean;
   /** Staff number (not the channel's own) that gets a WhatsApp message when an agent hands a conversation to a person. Private; `null` = none. */
   handoffAlertPhone: string | null;
+  /** E-mail the buyer a request to rate the order a day after delivery, and a reminder a few days later. Defaults to true. */
+  notifyBuyersReviewEmail: boolean;
+  /** WhatsApp the buyer the same request and reminder. Defaults to false. */
+  notifyBuyersReviewWhatsapp: boolean;
+  /** Banners of the home page in display order (at most 6), with their schedule. The public profile shows only the active ones inside it. */
+  banners: StoreBanner[];
   /** `test`: the gateway key is a sandbox key, so new orders are test orders. `none`: no gateway credentials yet. */
   paymentsMode: PaymentsMode;
   createdAt: string;
 }
+
+export interface StoreBanner {
+  id: string;
+  /** Picture for wide screens (about 1920 px wide). */
+  imageUrl: string;
+  /** Picture for phones (about 4:5); `null` reuses `imageUrl`. */
+  mobileImageUrl: string | null;
+  alt: string;
+  title: string | null;
+  text: string | null;
+  /** Button label; needs a `link`. */
+  ctaLabel: string | null;
+  /** An https address or an internal page of the store (`/perfumes`); `null`: not clickable. */
+  link: string | null;
+  tone: "dark" | "light";
+  position: "left" | "right";
+  /** The owner's switch: an inactive banner is kept but never shown. */
+  active: boolean;
+  /** ISO instants: shown from `startsAt` until `endsAt` (exclusive); either can be `null`. */
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
+/** What the API takes for a banner: the same fields, with `id` omitted for a new one. */
+export type StoreBannerInput = Omit<StoreBanner, "id"> & { id?: string | null };
 
 export interface UpdateStoreInput {
   name?: string;
@@ -464,6 +495,37 @@ export interface UpdateStoreInput {
   notifyBuyersWhatsappOnRefund?: boolean;
   notifyBuyersWhatsappOnUnpaid?: boolean;
   handoffAlertPhone?: string | null;
+  notifyBuyersReviewEmail?: boolean;
+  notifyBuyersReviewWhatsapp?: boolean;
+  /** The complete list of banners (replaces the old one). */
+  banners?: StoreBannerInput[];
+}
+
+// ---- Order reviews
+
+/** What a buyer said about a delivered order (1 to 5 stars and an optional comment); one per order. */
+export interface OrderReview {
+  id: string;
+  storeId: string;
+  storeName: string;
+  orderId: string;
+  /** Short order reference shown to the buyer. */
+  reference: string;
+  /** Null when the buyer's personal data was erased. */
+  buyerName: string | null;
+  rating: number;
+  /** Null when the buyer wrote nothing, or their data was erased. */
+  comment: string | null;
+  createdAt: string;
+  /** When the buyer last changed it. */
+  updatedAt: string;
+}
+
+export interface ReviewSummary {
+  count: number;
+  /** Mean rating with one decimal; null without reviews. */
+  average: number | null;
+  distribution: Record<"1" | "2" | "3" | "4" | "5", number>;
 }
 
 export interface AdminStoreProduct {

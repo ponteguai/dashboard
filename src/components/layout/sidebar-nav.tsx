@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bot, ChartColumn, CreditCard, History, Home, MessageCircle, MessagesSquare, Package, Plug, Radio, Sparkles, Store, Tag, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { Bot, ChartColumn, CreditCard, History, Home, MessageCircle, MessagesSquare, Package, Plug, Radio, Sparkles, Star, Store, Tag, Users, UsersRound, type LucideIcon } from "lucide-react";
 import { badgeLabel, isActivePath, visibleNav, type NavBadges, type NavFlags, type NavIcon } from "@/lib/nav/items";
 import type { Role } from "@/lib/api/types";
 import { LinkPending } from "@/components/ui/link-pending";
@@ -13,6 +13,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   orders: Package,
   products: Tag,
   customers: Users,
+  reviews: Star,
   stores: Store,
   analytics: ChartColumn,  team: UsersRound,
   billing: CreditCard,

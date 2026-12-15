@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ExternalLink, PackageSearch } from "lucide-react";
 import { StorePublicationRow } from "@/components/products/store-publication-row";
+import { BannersForm } from "@/components/stores/banners-form";
 import { DomainsPanel } from "@/components/stores/domains-panel";
 import { ExternalFrontendForm } from "@/components/stores/external-frontend-form";
 import { PaymentsPanel } from "@/components/stores/payments-panel";
@@ -136,12 +137,15 @@ async function Appearance({ store, tenantId, canManage }: { store: Store; tenant
   const domains = await stores.listDomains(tenantId, store.id);
   const customFrontend = <CustomFrontendCard slug={store.slug} storeName={store.name} mcpUrl={storeMcpUrl(mcpBaseFromEnv(), store.slug)} externalFrontendUrl={store.externalFrontendUrl} />;
   const externalFrontend = <ExternalFrontendForm store={store} readOnly={!canManage} domains={domains.map((domain) => domain.hostname)} />;
+  // Part of the public profile (the platform storefront and any external frontend read it); the form is rebuilt when the saved list changes
+  const banners = <BannersForm key={JSON.stringify(store.banners)} store={store} readOnly={!canManage} uploads={uploadsConfigFromEnv()} />;
 
   // A store with an external frontend is not displayed by the platform (and has no custom domain): its design, preview and editor have nothing to show
   if (store.externalFrontendUrl) {
     return (
       <div className="space-y-6">
         {customFrontend}
+        {banners}
         {externalFrontend}
       </div>
     );
@@ -164,6 +168,7 @@ async function Appearance({ store, tenantId, canManage }: { store: Store; tenant
   return (
     <div className="space-y-6">
       <CurrentDesign key={previewUrl ?? "none"} storeId={store.id} theme={themeData.theme} configured={base !== null} previewUrl={previewUrl} canManage={canManage} />
+      {banners}
       <details open={domains.length > 0} className="rounded-lg border border-border bg-card">
         <summary className="cursor-pointer px-5 py-4 text-base font-semibold">Domínio próprio{domains.length > 0 ? ` (${domains.length})` : ""}</summary>
         <div className="px-5 pb-5">

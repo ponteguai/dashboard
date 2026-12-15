@@ -188,6 +188,29 @@ export function StoreSettingsForm({ store, readOnly, uploads, phoneSuggestions =
                 </span>
               </span>
             </label>
+            <h3 className="border-t border-border pt-4 text-sm font-semibold">Pedido de avaliação</h3>
+            <p className="text-sm text-muted-foreground">
+              Um dia depois da entrega o cliente recebe um link para avaliar o pedido (de 1 a 5 estrelas e um comentário) e, se não responder, um lembrete alguns dias depois. As respostas aparecem em Avaliações. Pedidos de
+              teste não recebem o pedido.
+            </p>
+            <label className="flex items-start gap-3">
+              <Switch name="notifyBuyersReviewEmail" defaultChecked={store.notifyBuyersReviewEmail !== false} aria-describedby="notify-review-email-hint" className="mt-0.5" />
+              <span className="text-sm">
+                <span className="block font-medium">Pedir a avaliação por e-mail</span>
+                <span id="notify-review-email-hint" className="text-muted-foreground">
+                  Só para pedidos de clientes com e-mail. O e-mail sai em nome da loja e as respostas chegam ao e-mail de contato.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3">
+              <Switch name="notifyBuyersReviewWhatsapp" defaultChecked={store.notifyBuyersReviewWhatsapp === true} aria-describedby="notify-review-whatsapp-hint" className="mt-0.5" />
+              <span className="text-sm">
+                <span className="block font-medium">Pedir a avaliação por WhatsApp</span>
+                <span id="notify-review-whatsapp-hint" className="text-muted-foreground">
+                  Só para pedidos com telefone, em lojas com canal de WhatsApp conectado.
+                </span>
+              </span>
+            </label>
           </CardContent>
         </Card>
 
