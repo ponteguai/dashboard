@@ -441,6 +441,10 @@ export interface Store {
   notifyBuyersWhatsappOnUnpaid: boolean;
   /** Staff number (not the channel's own) that gets a WhatsApp message when an agent hands a conversation to a person. Private; `null` = none. */
   handoffAlertPhone: string | null;
+  /** E-mail the buyer a request to rate the order a day after delivery, and a reminder a few days later. Defaults to true. */
+  notifyBuyersReviewEmail: boolean;
+  /** WhatsApp the buyer the same request and reminder. Defaults to false. */
+  notifyBuyersReviewWhatsapp: boolean;
   /** Banners of the home page in display order (at most 6), with their schedule. The public profile shows only the active ones inside it. */
   banners: StoreBanner[];
   /** `test`: the gateway key is a sandbox key, so new orders are test orders. `none`: no gateway credentials yet. */
@@ -491,8 +495,37 @@ export interface UpdateStoreInput {
   notifyBuyersWhatsappOnRefund?: boolean;
   notifyBuyersWhatsappOnUnpaid?: boolean;
   handoffAlertPhone?: string | null;
+  notifyBuyersReviewEmail?: boolean;
+  notifyBuyersReviewWhatsapp?: boolean;
   /** The complete list of banners (replaces the old one). */
   banners?: StoreBannerInput[];
+}
+
+// ---- Order reviews
+
+/** What a buyer said about a delivered order (1 to 5 stars and an optional comment); one per order. */
+export interface OrderReview {
+  id: string;
+  storeId: string;
+  storeName: string;
+  orderId: string;
+  /** Short order reference shown to the buyer. */
+  reference: string;
+  /** Null when the buyer's personal data was erased. */
+  buyerName: string | null;
+  rating: number;
+  /** Null when the buyer wrote nothing, or their data was erased. */
+  comment: string | null;
+  createdAt: string;
+  /** When the buyer last changed it. */
+  updatedAt: string;
+}
+
+export interface ReviewSummary {
+  count: number;
+  /** Mean rating with one decimal; null without reviews. */
+  average: number | null;
+  distribution: Record<"1" | "2" | "3" | "4" | "5", number>;
 }
 
 export interface AdminStoreProduct {

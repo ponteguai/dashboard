@@ -97,6 +97,8 @@ export const updateStoreSchema = z.object({
   notifyBuyersWhatsappOnShipment: checkbox,
   notifyBuyersWhatsappOnRefund: checkbox,
   notifyBuyersWhatsappOnUnpaid: checkbox,
+  notifyBuyersReviewEmail: checkbox,
+  notifyBuyersReviewWhatsapp: checkbox,
   // Blank clears it: the staff number is optional and private
   handoffAlertPhone: clearablePattern("Número para avisos da equipe", /^\+?[0-9 ()-]{8,30}$/, "Número para avisos da equipe: use de 8 a 30 dígitos, com + e separadores opcionais.", 30),
 });

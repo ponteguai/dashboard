@@ -4,6 +4,16 @@ Todas as mudanças relevantes deste projeto são registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota
 [versionamento semântico](https://semver.org/lang/pt-BR/) quando passar a publicar versões.
 
+## [0.6.0] - 2026-12-14
+
+Requer a API 0.7.0 (avaliações de pedidos).
+
+### Adicionado
+
+- **Avaliações** no menu (depois de Clientes): resumo com a nota média e a quantidade por estrela, filtros por loja e por nota, lista com o comentário e o pedido de cada avaliação e paginação. O cliente avalia de 1 a 5 estrelas, com comentário opcional, depois da entrega; as avaliações são vistas só por quem administra a loja.
+- **Avaliação do cliente** no detalhe do pedido.
+- Em **Configurações da loja**, os interruptores **Pedir a avaliação por e-mail** (ligado por padrão) e **Pedir a avaliação por WhatsApp** (desligado por padrão): o pedido é enviado um dia após a entrega, com um lembrete alguns dias depois.
+
 ## [0.5.0] - 2026-12-14
 
 Requer a API 0.6.0 (campo `banners` da loja).

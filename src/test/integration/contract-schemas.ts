@@ -38,6 +38,8 @@ export const storeSchema = z.object({
   notifyBuyersWhatsappOnRefund: z.boolean(),
   notifyBuyersWhatsappOnUnpaid: z.boolean(),
   handoffAlertPhone: z.string().nullable(),
+  notifyBuyersReviewEmail: z.boolean(),
+  notifyBuyersReviewWhatsapp: z.boolean(),
   banners: z.array(
     z.object({
       id: z.string(),

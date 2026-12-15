@@ -58,7 +58,7 @@ describe("navigation", () => {
 
   it("shows every section to an owner", () => {
     expect(hrefs("owner")).toEqual([
-      "/", "/orders", "/products", "/customers", "/stores", "/analytics", "/channels", "/agents", "/conversations",       "/order-requests", "/team", "/activity", "/settings/billing", "/settings/ai-access",
+      "/", "/orders", "/products", "/customers", "/reviews", "/stores", "/analytics", "/channels", "/agents", "/conversations",       "/order-requests", "/team", "/activity", "/settings/billing", "/settings/ai-access",
     ]);
   });
 
