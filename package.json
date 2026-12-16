@@ -25,8 +25,8 @@
     "e2e:lint": "cd e2e && eslint ."
   },
   "dependencies": {
-    "@clerk/localizations": "^4.29.3",
-    "@clerk/nextjs": "^7.13.0",
+    "@clerk/localizations": "^4.29.5",
+    "@clerk/nextjs": "^7.15.0",
     "@radix-ui/react-dialog": "^1.3.4",
     "@radix-ui/react-label": "^2.1.20",
     "@radix-ui/react-select": "^2.4.4",
@@ -35,7 +35,7 @@
     "@sentry/nextjs": "^11.27.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "lucide-react": "^1.90.0",
+    "lucide-react": "^1.91.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -44,7 +44,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@clerk/testing": "^2.3.17",
+    "@clerk/testing": "^2.3.19",
     "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
